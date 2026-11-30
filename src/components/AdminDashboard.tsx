@@ -832,14 +832,12 @@ export default function AdminDashboard() {
       Date.now() -
       loadedCategories.current.at
     if (
-      activeTab !==
-        "interviews" ||
-      (loadedCategories.current.revision ===
+      loadedCategories.current.revision ===
         bankRevision &&
-        age >=
-          0 &&
-        age <
-          30000)
+      age >=
+        0 &&
+      age <
+        30000
     )
       return
     let live = true
@@ -862,6 +860,19 @@ export default function AdminDashboard() {
       live = false
     }
   }, [bankRevision, activeTab])
+  const [studentTotal, setStudentTotal] = useState<number | undefined>()
+  useEffect(() => {
+    let live = true
+    apiClient
+      .list<unknown>("/api/admin/students?page=1&pageSize=1")
+      .then((result) => {
+        if (live) setStudentTotal(result.meta?.total)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
   useEffect(() => {
     if (
       activeTab !==
@@ -1338,7 +1349,7 @@ export default function AdminDashboard() {
               {
                 id: "students",
                 label: "Students",
-                badge: undefined,
+                badge: studentTotal,
                 Icon: UsersIcon,
               },
               {
@@ -1369,6 +1380,8 @@ export default function AdminDashboard() {
                     <span>{label}</span>
                     <span
                       className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                        badge === undefined ? "hidden " : ""
+                      }${
                         activeTab === id
                           ? "bg-white/20 text-white"
                           : "bg-slate-100 text-slate-500"
@@ -1526,7 +1539,9 @@ export default function AdminDashboard() {
           )}
 
           {}
-          {activeTab === "students" && <StudentRegistry />}
+          {activeTab === "students" && (
+            <StudentRegistry onTotalChange={setStudentTotal} />
+          )}
 
           {activeTab === "interviews" && (
             <div>
@@ -1759,7 +1774,7 @@ export default function AdminDashboard() {
           {
             id: "students",
             label: "Students",
-            badge: undefined,
+            badge: studentTotal,
             Icon: UsersIcon,
           },
           {
@@ -1788,7 +1803,7 @@ export default function AdminDashboard() {
               }`}
             >
               <Icon size={18} />
-              <span className="absolute -top-1 -right-1.5 bg-slate-200 text-slate-700 text-[9px] font-bold px-1 rounded-full leading-tight">
+              <span className={`${badge === undefined ? "hidden " : ""}absolute -top-1 -right-1.5 bg-slate-200 text-slate-700 text-[9px] font-bold px-1 rounded-full leading-tight`}>
                 {badge}
               </span>
             </div>

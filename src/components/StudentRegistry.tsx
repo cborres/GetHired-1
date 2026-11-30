@@ -247,7 +247,11 @@ function RegistryFilterDropdown({
   )
 }
 
-export default function StudentRegistry() {
+export default function StudentRegistry({
+  onTotalChange,
+}: {
+  onTotalChange?: (total: number) => void
+} = {}) {
   const [students, setStudents] = useState<Student[]>([])
   const [search, setSearch] = useState("")
   const [course, setCourse] = useState("")
@@ -277,6 +281,8 @@ export default function StudentRegistry() {
           if (current) {
             setStudents(result.data)
             setTotal(result.meta?.total ?? 0)
+            if (!search && !course && !status)
+              onTotalChange?.(result.meta?.total ?? 0)
           }
         })
         .catch((failure) => {
