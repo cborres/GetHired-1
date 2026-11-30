@@ -5,7 +5,7 @@ import { useSession } from "./SessionProvider"
 import CompanyCard from "./CompanyCard"
 import InterviewWorkspace from "./InterviewWorkspace"
 import type { InterviewCategory } from "@/lib/interviews"
-import type { CompanyListing } from "@gethired/contracts"
+import type { CompanyListing, IndustryCount } from "@gethired/contracts"
 
 import { apiClient } from "@/lib/api-client"
 import { companyView, type Company } from "@/lib/companies"
@@ -277,7 +277,7 @@ function CompanyModal({
   isComparing?: boolean
   onToggleCompare?: (c: Company) => void
 }) {
-  const isVerified = company.verified !== false
+  const isVerified = company.verified
   const verifiedDate = company.verified_on || "Accredited"
 
   return (
@@ -303,6 +303,14 @@ function CompanyModal({
                 </span>
                 <span className="font-semibold text-emerald-800">Verified</span>
                 <span className="text-emerald-600/75 text-[10.5px]">· {verifiedDate}</span>
+              </div>
+            ) : company.verification === "partial" ? (
+              <div
+                className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-700 border border-amber-200/80 px-2.5 py-0.5 rounded-full text-[11px] font-medium"
+                title={`Partially verified · ${verifiedDate}`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                <span>Partially Verified</span>
               </div>
             ) : (
               <div
@@ -851,16 +859,18 @@ function HomeView({
 }
 const NICHES = Object.keys(COMPANY_NICHES).map((label) => ({ label }))
 interface ActiveFilters {
+  industry: string
   specializations: string[]
 }
+const NO_FILTERS: ActiveFilters = { industry: "", specializations: [] }
 
 function FilterModal({
-  companies,
+  industries,
   filters,
   onApply,
   onClose,
 }: {
-  companies: Company[]
+  industries: IndustryCount[]
   filters: ActiveFilters
   onApply: (f: ActiveFilters) => void
   onClose: () => void
@@ -879,7 +889,7 @@ function FilterModal({
         : [...prev.specializations, s],
     }))
 
-  const clear = () => setDraft({ specializations: [] })
+  const clear = () => setDraft(NO_FILTERS)
 
   return (
     <div
@@ -904,7 +914,34 @@ function FilterModal({
           </button>
         </div>
 
-        {}
+        {industries.length > 0 && (
+          <div className="mb-6">
+            <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest mb-3">
+              Industry
+            </div>
+            <div className="flex flex-wrap gap-2 max-h-[180px] overflow-y-auto">
+              {industries.map(({ name, count }) => (
+                <button
+                  key={name}
+                  onClick={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      industry: prev.industry === name ? "" : name,
+                    }))
+                  }
+                  className={`px-3 py-1.5 rounded-full text-[12px] font-medium border transition-all ${
+                    draft.industry === name
+                      ? "bg-[#0073ff] text-white border-[#0073ff]"
+                      : "border-gray-200 text-gray-500 hover:border-[#0073ff] hover:text-[#0073ff]"
+                  }`}
+                >
+                  {name} <span className="opacity-70">({count})</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="mb-7">
           <div className="text-[11px] font-semibold text-gray-400 uppercase tracking-widest mb-3">
             Specialization
@@ -972,13 +1009,13 @@ function ExploreView({
   const [search, setSearch] = useState("")
   const [activeNiche, setActiveNiche] = useState("All")
   const [filterOpen, setFilterOpen] = useState(false)
-  const [activeFilters, setActiveFilters] = useState<ActiveFilters>({
-    specializations: [],
-  })
+  const [activeFilters, setActiveFilters] = useState<ActiveFilters>(NO_FILTERS)
 
-  const filterCount = activeFilters.specializations.length
+  const filterCount =
+    activeFilters.specializations.length + (activeFilters.industry ? 1 : 0)
 
   const query = new URLSearchParams({ q: search, niche: activeNiche })
+  if (activeFilters.industry) query.set("industry", activeFilters.industry)
   activeFilters.specializations.forEach((spec) =>
     query.append("specialization", spec),
   )
@@ -1000,10 +1037,16 @@ function ExploreView({
     if (knownBookmarks) onBookmarkSnapshot(results.data)
   }, [results.data, knownBookmarks, onBookmarkSnapshot])
 
+  // Keep the last industry list so the filter stays usable while a page loads.
+  const [industries, setIndustries] = useState<IndustryCount[]>([])
+  useEffect(() => {
+    if (results.meta.industries) setIndustries(results.meta.industries)
+  }, [results.meta.industries])
+
   const clearAll = () => {
     setSearch("")
     setActiveNiche("All")
-    setActiveFilters({ specializations: [] })
+    setActiveFilters(NO_FILTERS)
   }
 
   return (
@@ -1137,7 +1180,7 @@ function ExploreView({
 
       {filterOpen && (
         <FilterModal
-          companies={filtered}
+          industries={industries}
           filters={activeFilters}
           onApply={setActiveFilters}
           onClose={() => setFilterOpen(false)}

@@ -787,7 +787,7 @@ export default function AdminDashboard() {
     phone: "",
     hours: "Mon – Fri, 8:00 AM – 5:00 PM",
     image: "",
-    specializations: ["Software Dev"],
+    specializations: ["Software Development"],
   })
   const [categories, setCategories] = useState<InterviewCategory[]>([])
   const [questionsMap, setQuestionsMap] =
@@ -1040,8 +1040,9 @@ export default function AdminDashboard() {
       phone: "+63 32 412 8888",
       hours: "Mon – Fri, 9:00 AM – 6:00 PM",
       image: "",
-      specializations: ["Software Dev", "React / Node.js"],
+      specializations: ["Software Development", "React / Node.js"],
       verified: true,
+      verification: "yes",
       verified_on: new Date().toLocaleDateString("en-US", {
         month: "short",
         day: "numeric",
@@ -1054,10 +1055,9 @@ export default function AdminDashboard() {
   const handleOpenEditCompany = (c: Company) => {
     setCompanyError("")
     setEditingCompany(c)
-    const isV = c.verified !== false
+    const isV = c.verification === "yes" || c.verification === "partial"
     setCompForm({
       ...c,
-      verified: isV,
       verified_on:
         c.verified_on ||
         (isV
@@ -1078,7 +1078,8 @@ export default function AdminDashboard() {
     setCompanyBusy(true)
     setCompanyError("")
     try {
-      const isVerified = compForm.verified !== false
+      const verification = compForm.verification ?? null
+      const isVerified = verification === "yes" || verification === "partial"
       const input: CompanyInput = {
         name: compForm.name ?? "",
         industry: compForm.industry ?? "",
@@ -1091,7 +1092,7 @@ export default function AdminDashboard() {
         email: compForm.email ?? "",
         phone: compForm.phone ?? "",
         hours: compForm.hours ?? "",
-        verified: isVerified,
+        verified: verification,
         verified_on: isVerified
           ? compForm.verified_on ||
             new Date().toLocaleDateString("en-US", {
@@ -1845,47 +1846,40 @@ export default function AdminDashboard() {
                   <label className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
                     Verification Status
                   </label>
-                  <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/70">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCompForm({
-                          ...compForm,
-                          verified: true,
-                          verified_on:
-                            compForm.verified_on ||
-                            new Date().toLocaleDateString("en-US", {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            }),
-                        })
-                      }
-                      className={`py-2 px-3 rounded-xl text-[12.5px] font-semibold transition-all cursor-pointer text-center ${
-                        compForm.verified !== false
-                          ? "bg-[#0066FF] text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      Verified
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCompForm({
-                          ...compForm,
-                          verified: false,
-                        })
-                      }
-                      className={`py-2 px-3 rounded-xl text-[12.5px] font-semibold transition-all cursor-pointer text-center ${
-                        compForm.verified === false
-                          ? "bg-slate-700 text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      Unverified
-                    </button>
+                  <div className="grid grid-cols-3 gap-2 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/70">
+                    {([
+                      ["yes", "Verified", "bg-[#0066FF]"],
+                      ["partial", "Partial", "bg-amber-500"],
+                      ["no", "Unverified", "bg-slate-700"],
+                    ] as const).map(([value, label, active]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() =>
+                          setCompForm({
+                            ...compForm,
+                            verification: value,
+                            verified: value === "yes",
+                            verified_on:
+                              value === "no"
+                                ? compForm.verified_on
+                                : compForm.verified_on ||
+                                  new Date().toLocaleDateString("en-US", {
+                                    month: "short",
+                                    day: "numeric",
+                                    year: "numeric",
+                                  }),
+                          })
+                        }
+                        className={`py-2 px-3 rounded-xl text-[12.5px] font-semibold transition-all cursor-pointer text-center ${
+                          (compForm.verification ?? "no") === value
+                            ? `${active} text-white shadow-xs`
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 

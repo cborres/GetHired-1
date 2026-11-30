@@ -1,0 +1,126 @@
+{
+  "request": {
+    "url": "https://gethired-1.vercel.app/api/health/live",
+    "header": [
+      {
+        "key": "User-Agent",
+        "value": "PostmanRuntime/7.56.1",
+        "system": true
+      },
+      {
+        "key": "Accept",
+        "value": "*/*",
+        "system": true
+      },
+      {
+        "key": "Cache-Control",
+        "value": "no-cache",
+        "system": true
+      },
+      {
+        "key": "Postman-Token",
+        "value": "cb5c18f3-c3f1-4376-8951-17b64d6ac201",
+        "system": true
+      },
+      {
+        "key": "Host",
+        "value": "gethired-1.vercel.app",
+        "system": true
+      },
+      {
+        "key": "Accept-Encoding",
+        "value": "gzip, deflate, br",
+        "system": true
+      },
+      {
+        "key": "Connection",
+        "value": "keep-alive",
+        "system": true
+      }
+    ],
+    "method": "GET",
+    "body": ""
+  },
+  "response": {
+    "id": "04afa195-bfed-4da8-a905-7ef422577c35",
+    "status": "OK",
+    "code": 200,
+    "header": [
+      {
+        "key": "Age",
+        "value": "0"
+      },
+      {
+        "key": "Cache-Control",
+        "value": "private, no-store"
+      },
+      {
+        "key": "Content-Encoding",
+        "value": "br"
+      },
+      {
+        "key": "Content-Type",
+        "value": "application/json; charset=utf-8"
+      },
+      {
+        "key": "Date",
+        "value": "Mon, 26 Oct 2026 17:33:56 GMT"
+      },
+      {
+        "key": "Server",
+        "value": "Vercel"
+      },
+      {
+        "key": "Server-Timing",
+        "value": "api;dur=0.24, handler;dur=0.09, upstream;dur=154.38, gateway;dur=154.61"
+      },
+      {
+        "key": "Strict-Transport-Security",
+        "value": "max-age=63072000; includeSubDomains; preload"
+      },
+      {
+        "key": "X-Content-Type-Options",
+        "value": "nosniff"
+      },
+      {
+        "key": "X-Matched-Path",
+        "value": "/api/[[...path]]"
+      },
+      {
+        "key": "X-Request-Id",
+        "value": "d7f82200-b083-4564-b528-c9c130ab805d"
+      },
+      {
+        "key": "X-Vercel-Cache",
+        "value": "MISS"
+      },
+      {
+        "key": "X-Vercel-Id",
+        "value": "sin1::iad1::l4xfv-1793036036646-a302afc22602"
+      },
+      {
+        "key": "Transfer-Encoding",
+        "value": "chunked"
+      }
+    ],
+    "cookie": [],
+    "responseTime": 668,
+    "responseSize": 75,
+    "downloadedBytes": 74,
+    "body": "{\"data\":{\"status\":\"ok\"},\"requestId\":\"d7f82200-b083-4564-b528-c9c130ab805d\"}"
+  },
+  "timestamp": "2026-10-26T17:33:56.682Z",
+  "tests": {
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "results": [
+      {
+        "name": "Liveness returns 200",
+        "passed": true,
+        "consoleLogs": []
+      }
+    ]
+  },
+  "scriptLogs": []
+}

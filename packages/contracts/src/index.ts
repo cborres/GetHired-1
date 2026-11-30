@@ -8,7 +8,10 @@ export interface PaginationMeta {
   page: number
   pageSize: number
   total: number
+  /** Student company listings only: every active industry with its company count. */
+  industries?: IndustryCount[]
 }
+export interface IndustryCount { name: string; count: number }
 
 export interface ApiSuccess<T> {
   data: T

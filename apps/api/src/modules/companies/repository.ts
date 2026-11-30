@@ -28,19 +28,22 @@ export function createCompanyRepository(pool: SqlPool) {
         if (query.q) filters.push(`strpos(lower(concat_ws(' ',c.name,c.industry,c.location,array_to_string(c.specializations,' '))),lower(${bind(query.q)})) > 0`)
         const niche = COMPANY_NICHES[query.niche]
         if (niche.industry || niche.pattern) filters.push(`(c.industry=${bind(niche.industry ?? "")} or array_to_string(c.specializations,' ') ~* ${bind(niche.pattern ?? "a^")})`)
+        if (query.industry) filters.push(`c.industry=${bind(query.industry)}`)
         if (query.specializations.length) filters.push(`c.specializations && ${bind(query.specializations)}::text[]`)
         if (bookmarks) filters.push(`b.account_id=${bind(actor.id)}`)
+        // Unfiltered so the student industry chips stay stable while filtering.
+        const facets = !admin && !bookmarks ? `, coalesce((select json_agg(json_build_object('name', industry, 'count', n) order by n desc, industry) from (select industry, count(*)::int n from gethired_private.companies where status='active' and industry<>'' group by industry) f),'[]'::json) as industries` : ""
         const result = await client.query(`with matches as (
           select ${projection}${saved}${bookmarks ? ', b.created_at as "createdAt", c.id as "companyId"' : ""} from ${joined}
           ${bookmarks ? "join gethired_private.bookmarks b on b.company_id=c.id" : ""}
           where ${filters.join(" and ")}
         ), page as (select * from matches order by lower(name), id limit ${bind(query.pageSize)} offset ${bind((query.page - 1) * query.pageSize)})
-        select (select count(*)::int from matches) as total, coalesce((select json_agg(page order by lower(name), id) from page),'[]'::json) as data`, values)
-        const { total, data } = result.rows[0]
+        select (select count(*)::int from matches) as total, coalesce((select json_agg(page order by lower(name), id) from page),'[]'::json) as data${facets}`, values)
+        const { total, data, industries } = result.rows[0]
         return { data: bookmarks ? data.map((row: Company & { createdAt: string; companyId: string }) => {
           const { createdAt, companyId, ...company } = row
           return { companyId, createdAt, company } satisfies Bookmark
-        }) : data as Company[], meta: { page: query.page, pageSize: query.pageSize, total } }
+        }) : data as Company[], meta: { page: query.page, pageSize: query.pageSize, total, ...(industries ? { industries } : {}) } }
       }, authorization)
     },
     get(actor: Principal, id: string, authorization?: AuthorizationTransaction) {

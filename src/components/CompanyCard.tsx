@@ -178,7 +178,7 @@ export default function CompanyCard({
     }
   }
 
-  const isVerified = company.verified !== false
+  const isVerified = company.verified
   const verifiedDate = company.verified_on || "Accredited"
 
   return (
@@ -210,6 +210,14 @@ export default function CompanyCard({
               </span>
               <span className="font-semibold text-emerald-800">Verified</span>
               <span className="text-emerald-600/75 text-[10px]">· {verifiedDate}</span>
+            </div>
+          ) : company.verification === "partial" ? (
+            <div
+              className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-700 border border-amber-200/80 px-2.5 py-0.5 rounded-full text-[10.5px] font-medium"
+              title={`Partially verified · ${verifiedDate}`}
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+              <span>Partially Verified</span>
             </div>
           ) : (
             <div

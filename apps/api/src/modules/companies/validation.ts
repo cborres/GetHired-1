@@ -11,16 +11,17 @@ const website: Parser<string> = value => {
   return url.href
 }
 const shape = {
-  name: text(1, 160), industry: text(1, 120), type: text(1, 120), location: text(1, 250), description: text(0, 5000),
+  name: text(1, 160), industry: text(1, 120), type: text(0, 120), location: text(0, 500), description: text(0, 5000),
   website, email: (v: unknown) => { const s = text(0, 254)(v); if (s && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) throw new ApiError("VALIDATION_ERROR"); return s },
   phone: text(0, 80), hours: text(0, 250),
   slots: (v: unknown) => { if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v > 100000) throw new ApiError("VALIDATION_ERROR"); return v },
   specializations: (v: unknown) => {
-    if (!Array.isArray(v) || !v.length || v.length > 30) throw new ApiError("VALIDATION_ERROR")
-    return [...new Set(v.map(oneOf(COMPANY_SPECIALIZATIONS)))]
+    // Imported partner data carries free-text specializations beyond the picker list.
+    if (!Array.isArray(v) || v.length > 100) throw new ApiError("VALIDATION_ERROR")
+    return [...new Set(v.map(text(1, 120)))]
   },
   imageId: optional((v: unknown) => v === null ? null : uuid(v)), status: optional(oneOf(["active", "inactive"] as const)),
-  verified: optional((v: unknown) => { if (typeof v !== "boolean") throw new ApiError("VALIDATION_ERROR"); return v }),
+  verified: optional((v: unknown) => v === null ? null : oneOf(["yes", "partial", "no"] as const)(v)),
   verified_on: optional((v: unknown) => { if (v === null || v === undefined || v === "") return null; return text(0, 120)(v) }),
 }
 export function companyInput(value: unknown, patch = false): Partial<CompanyInput> {
@@ -28,12 +29,12 @@ export function companyInput(value: unknown, patch = false): Partial<CompanyInpu
   return Object.fromEntries(Object.entries(strictObject(value, parsers, patch)).filter(([, v]) => v !== undefined))
 }
 export function companyQuery(params: URLSearchParams, admin = false, bookmarks = false) {
-  const allowed = bookmarks ? ["page", "pageSize"] : ["page", "pageSize", "q", "niche", "specialization", ...(admin ? ["status"] : [])]
+  const allowed = bookmarks ? ["page", "pageSize"] : ["page", "pageSize", "q", "niche", "industry", "specialization", ...(admin ? ["status"] : [])]
   for (const key of params.keys()) if (!allowed.includes(key) || key !== "specialization" && params.getAll(key).length !== 1) throw new ApiError("VALIDATION_ERROR")
   const niche = params.get("niche") ?? "All"
   if (!Object.hasOwn(COMPANY_NICHES, niche)) throw new ApiError("VALIDATION_ERROR")
   const specs = params.getAll("specialization")
   if (specs.length > 30) throw new ApiError("VALIDATION_ERROR")
-  return { ...pagination(params), q: text(0, 200)(params.get("q") ?? ""), niche,
+  return { ...pagination(params), q: text(0, 200)(params.get("q") ?? ""), niche, industry: text(0, 120)(params.get("industry") ?? ""),
     specializations: specs.map(oneOf(COMPANY_SPECIALIZATIONS)), status: params.has("status") ? oneOf(["active", "inactive"] as const)(params.get("status")) : undefined }
 }
