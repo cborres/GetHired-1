@@ -19,18 +19,6 @@ Generated from the collection and checked against the runtime route registry.
 | POST | `/api/auth/refresh` | Refresh session cookies [Authenticated] |
 | POST | `/api/auth/logout` | Log out and clear session [Public] |
 
-## 03 · Signup and account recovery
-
-| Method | Path | Description |
-| --- | --- | --- |
-| POST | `/api/auth/signup` | Begin student signup (sends email) [Public] |
-| POST | `/api/auth/signup/resend` | Resend signup code [Public] |
-| POST | `/api/auth/signup/verify` | Verify signup and set password [Public] |
-| POST | `/api/auth/password-reset/request` | Request password reset (sends email) [Public] |
-| POST | `/api/auth/password-reset/verify` | Verify reset code [Public] |
-| POST | `/api/auth/password-reset/complete` | Set replacement password [Public] |
-| POST | `/api/auth/invitations/accept` | Accept student invitation and set password [Public] |
-
 ## 04 · Company directory
 
 | Method | Path | Description |
@@ -78,9 +66,9 @@ Generated from the collection and checked against the runtime route registry.
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/api/admin/students` | List student records [Admin] |
-| POST | `/api/admin/students` | Create pending student record [Admin] |
+| POST | `/api/admin/students` | Create student with a starting password [Admin] |
 | PATCH | `/api/admin/students/{{studentId}}` | Update student profile [Admin] |
-| POST | `/api/admin/students/{{studentId}}/invitations` | Send invitation to pending student [Admin] |
+| PUT | `/api/admin/students/{{studentId}}/password` | Set a new student password (signs them out everywhere) [Admin] |
 
 ## 10 · Admin — Categories and question bank
 

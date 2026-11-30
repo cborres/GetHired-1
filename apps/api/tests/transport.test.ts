@@ -142,16 +142,13 @@ test("transport config rejects unsafe gateway and IP-header settings", () => {
 })
 
 test("B5 route templates dispatch explicitly and enforce CSRF/session before work", async () => {
-  for (const path of ["signup", "signup/resend", "signup/verify", "invitations/accept", "password-reset/request", "password-reset/verify", "password-reset/complete"]) {
-    const route = `/api/auth/${path}`
-    const response = await call(route)
-    assert.equal(response.headers.get("allow"), "POST")
-    await expectError(response, 405, "METHOD_NOT_ALLOWED")
-    await expectError(await call(route, { method: "POST", headers: { "Content-Type": "application/json", Origin: origin }, body: "{}" }), 403, "CSRF_FAILED")
-  }
+  // Self-service signup, password recovery and invitations were removed.
+  for (const path of ["signup", "signup/resend", "signup/verify", "invitations/accept", "password-reset/request", "password-reset/verify", "password-reset/complete"])
+    assert.equal((await call(`/api/auth/${path}`)).status, 404)
   const headers = await browser(), id = "12345678-1234-1234-1234-123456789012"
   await expectError(await call("/api/admin/students"), 401, "UNAUTHENTICATED")
   await expectError(await call(`/api/admin/students/${id}`, { method: "PATCH", headers, body: "{}" }), 401, "UNAUTHENTICATED")
-  await expectError(await call(`/api/admin/students/${id}/invitations`, { method: "POST", headers, body: "{}" }), 401, "UNAUTHENTICATED")
+  await expectError(await call(`/api/admin/students/${id}/password`, { method: "PUT", headers, body: "{}" }), 401, "UNAUTHENTICATED")
+  assert.equal((await call(`/api/admin/students/${id}/invitations`, { method: "POST", headers, body: "{}" })).status, 404)
   await expectError(await call(`/api/admin/students/${id}`, { method: "DELETE", headers }), 405, "METHOD_NOT_ALLOWED")
 })

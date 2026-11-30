@@ -5,7 +5,7 @@ import {
   STUDENT_COURSES,
   STUDENT_YEARS,
   type Student,
-  type StudentInput,
+  type StudentCreateInput,
 } from "@gethired/contracts"
 import { apiClient } from "@/lib/api-client"
 
@@ -321,8 +321,8 @@ export default function StudentRegistry() {
       <div>
         <div className="inline-flex items-center gap-2 bg-[#EEF5FF] text-[#0066FF] border border-[#0066FF]/20 px-4 py-2 rounded-full text-[13px] font-medium shadow-2xs">
           <span>
-            Students choose their own passwords through email verification. Add a
-            pending student, then send an invitation to complete setup.
+            Students cannot sign up themselves. Add a student with a starting
+            password, then share it with them. Use Edit to set a new password.
           </span>
         </div>
       </div>
@@ -465,21 +465,11 @@ export default function StudentRegistry() {
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() =>
-                          void mutate(async () => {
-                            const result = await apiClient.mutate<{
-                              message: string
-                            }>(
-                              `/api/admin/students/${student.id}/invitations`,
-                              "POST",
-                              {},
-                            )
-                            setNotice(result.message)
-                          })
-                        }
+                        onClick={() => setEditing(student)}
+                        title="This student has no working password yet."
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold bg-blue-50 text-blue-700 hover:bg-[#0066FF] hover:text-white border border-blue-200 transition-all cursor-pointer shadow-2xs active:scale-95 disabled:opacity-40"
                       >
-                        <span>Send invitation</span>
+                        <span>Set password</span>
                       </button>
                     ) : (
                       <button
@@ -543,14 +533,14 @@ export default function StudentRegistry() {
           <button
             disabled={loading || page === 1}
             onClick={() => setPage((p) => p - 1)}
-            className="disabled:opacity-40"
+            className="px-3 py-1.5 rounded-lg hover:bg-slate-100 disabled:opacity-40"
           >
             Previous
           </button>
           <button
             disabled={loading || page * 20 >= total}
             onClick={() => setPage((p) => p + 1)}
-            className="disabled:opacity-40"
+            className="px-3 py-1.5 rounded-lg hover:bg-slate-100 disabled:opacity-40"
           >
             Next
           </button>
@@ -565,7 +555,7 @@ export default function StudentRegistry() {
             className="my-auto w-full max-w-lg rounded-3xl bg-white p-7 shadow-xl"
           >
             <h2 id="student-form-title" className="mb-5 text-xl font-semibold">
-              {editing === "new" ? "Add pending student" : "Edit student"}
+              {editing === "new" ? "Add student" : "Edit student"}
             </h2>
             {error && (
               <p role="alert" className="mb-4 text-sm text-red-700">
@@ -582,6 +572,7 @@ export default function StudentRegistry() {
                   course: form.get("course"),
                   yearLevel: form.get("yearLevel"),
                 }
+                const password = String(form.get("password") ?? "")
                 void mutate(async () => {
                   if (editing === "new")
                     await apiClient.mutate<Student>(
@@ -590,19 +581,29 @@ export default function StudentRegistry() {
                       {
                         ...input,
                         email: String(form.get("email")),
-                      } as StudentInput,
+                        password,
+                      } as StudentCreateInput,
                     )
-                  else
+                  else {
                     await apiClient.mutate(
                       `/api/admin/students/${editing.id}`,
                       "PATCH",
                       input,
                     )
+                    if (password)
+                      await apiClient.mutate(
+                        `/api/admin/students/${editing.id}/password`,
+                        "PUT",
+                        { password },
+                      )
+                  }
                   setEditing(null)
                   setNotice(
                     editing === "new"
-                      ? "Student added. Send an invitation to complete setup."
-                      : "Student updated.",
+                      ? "Student added. Share the starting password with them."
+                      : password
+                        ? "Student updated. The new password is active and old sessions were signed out."
+                        : "Student updated.",
                   )
                 })
               }}
@@ -645,6 +646,23 @@ export default function StudentRegistry() {
                     {editing.email} · {editing.studentNumber}
                   </p>
                 )}
+                <label className="block text-sm">
+                  {editing === "new"
+                    ? "Starting password"
+                    : editing.status === "pending"
+                      ? "Password (required before the student can log in)"
+                      : "New password (leave blank to keep the current one)"}
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    minLength={12}
+                    maxLength={128}
+                    required={editing === "new" || editing.status === "pending"}
+                    placeholder="At least 12 characters"
+                    className={`${field} mt-1 w-full`}
+                  />
+                </label>
                 <label className="block text-sm font-semibold text-slate-700">
                   Course
                   <select

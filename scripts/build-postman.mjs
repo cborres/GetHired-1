@@ -32,14 +32,6 @@ add("GET", "/auth/me", "Current account and session", "Student/Admin");
 add("POST", "/auth/refresh", "Refresh session cookies", "Authenticated", {});
 add("POST", "/auth/logout", "Log out and clear session", "Public", {});
 const profile = { firstName: "Postman", lastName: "Test", email: "{{studentEmail}}", course: "BS Information Technology", yearLevel: "3rd Year" };
-group("03 · Signup and account recovery", "Run each flow separately. Email requests send real email. Use a test mailbox. Enter codes/token hashes locally. Passwords must be 12–128 characters. Verification/completion changes account credentials; run manually.");
-add("POST", "/auth/signup", "Begin student signup (sends email)", "Public", { ...profile, password: "{{newPassword}}" }, 202, [capture("signupChallengeId", "data.challengeId")]);
-add("POST", "/auth/signup/resend", "Resend signup code", "Public", { challengeId: "{{signupChallengeId}}" }, 202, [capture("signupChallengeId", "data.challengeId")]);
-add("POST", "/auth/signup/verify", "Verify signup and set password", "Public", { challengeId: "{{signupChallengeId}}", code: "{{otpCode}}", newPassword: "{{newPassword}}" });
-add("POST", "/auth/password-reset/request", "Request password reset (sends email)", "Public", { email: "{{recoveryEmail}}" }, 202, [capture("recoveryChallengeId", "data.challengeId")]);
-add("POST", "/auth/password-reset/verify", "Verify reset code", "Public", { challengeId: "{{recoveryChallengeId}}", code: "{{otpCode}}" });
-add("POST", "/auth/password-reset/complete", "Set replacement password", "Public", { newPassword: "{{newPassword}}" });
-add("POST", "/auth/invitations/accept", "Accept student invitation and set password", "Public", { tokenHash: "{{invitationTokenHash}}", newPassword: "{{newPassword}}" });
 group("04 · Company directory", "Authenticated student or admin reads. List supports page, pageSize, q, niche, and repeated specialization parameters.");
 add("GET", "/companies", "List and search active companies", "Student/Admin");
 add("GET", "/companies/{{companyId}}", "Company details", "Student/Admin");
@@ -66,11 +58,11 @@ add("POST", "/admin/companies", "Create test company", "Admin", { name: "Postman
 add("PATCH", "/admin/companies/{{companyId}}", "Update company", "Admin", { description: "Updated through Postman" });
 const upload = add("POST", "/admin/company-images", "Upload company image", "Admin", undefined, 201, [capture("imageId")], "Choose a JPEG/PNG/WebP in form-data field file, at most 4096 pixels per side. Set imageId in a company create/update payload to attach it.");
 upload.request.body = { mode: "formdata", formdata: [{ key: "file", type: "file", src: [], description: "Select a local test image" }] };
-group("09 · Admin — Student registry", "Admin only. Creating a registry entry and sending an invitation are separate actions. studentEmail must be an eight-digit USC email. List supports q, course, status, page, pageSize.");
+group("09 · Admin — Student registry", "Admin only. Students cannot sign up; an admin creates each account with a starting password (newPassword) and can set a new one later. studentEmail must be an eight-digit USC email. List supports q, course, status, page, pageSize.");
 add("GET", "/admin/students", "List student records", "Admin");
-add("POST", "/admin/students", "Create pending student record", "Admin", profile, 201, [capture("studentId")]);
+add("POST", "/admin/students", "Create student with a starting password", "Admin", { ...profile, password: "{{newPassword}}" }, 201, [capture("studentId")]);
 add("PATCH", "/admin/students/{{studentId}}", "Update student profile", "Admin", { yearLevel: "4th Year" });
-add("POST", "/admin/students/{{studentId}}/invitations", "Send invitation to pending student", "Admin", {}, 202);
+add("PUT", "/admin/students/{{studentId}}/password", "Set a new student password (signs them out everywhere)", "Admin", { password: "{{newPassword}}" });
 group("10 · Admin — Categories and question bank", "Admin only. Create category then question; IDs are captured automatically. Lists support page, pageSize and status. Question rubric is private. Category with one Introduction question provides a small test pipeline.");
 add("GET", "/admin/categories", "List all categories", "Admin");
 add("POST", "/admin/categories", "Create test category", "Admin", { name: "Postman Test Interview", description: "API test category", color: "#112233", bg: "#ffffff", status: "active", phases: [{ id: "intro", label: "Introduction", shortLabel: "Intro", types: ["Introduction"], count: 1 }] }, 201, [capture("categoryId")]);
@@ -90,8 +82,8 @@ const pre = [
   "  pm.request.headers.upsert({ key: 'X-CSRF-Token', value: token });",
   "}"
 ];
-const defaults = { baseUrl: "http://localhost:3000/api", origin: "http://localhost:3000", identifier: "", password: "", newPassword: "", studentEmail: "", recoveryEmail: "", otpCode: "", invitationTokenHash: "", csrfToken: "", companyId: "", imageId: "", studentId: "", categoryId: "", questionId: "", attemptId: "", attemptQuestionId: "", answerRevision: "0", answer: "I built a web application and implemented its API, tests, and user interface.", signupChallengeId: "", recoveryChallengeId: "" };
-const collection = { info: { name: "GetHired · Complete API", schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json", description: "All implemented method/path combinations, verified against createRoutes(). Use the local frontend proxy with both servers running. Cookie-based auth; no bearer token or gateway secret is needed in Postman. Set credentials locally. Choose the appropriate role and run requests individually; this is an endpoint catalog, not a single sequential collection run. Signup, recovery, invitations, uploads and admin writes have side effects. See docs/postman-testing.md for workflows and prerequisites." }, auth: { type: "noauth" }, variable: Object.entries(defaults).map(([key, value]) => ({ key, value, type: "string" })), event: [{ listen: "prerequest", script: { type: "text/javascript", exec: pre } }], item: folders };
+const defaults = { baseUrl: "http://localhost:3000/api", origin: "http://localhost:3000", identifier: "", password: "", newPassword: "", studentEmail: "", csrfToken: "", companyId: "", imageId: "", studentId: "", categoryId: "", questionId: "", attemptId: "", attemptQuestionId: "", answerRevision: "0", answer: "I built a web application and implemented its API, tests, and user interface." };
+const collection = { info: { name: "GetHired · Complete API", schema: "https://schema.getpostman.com/json/collection/v2.1.0/collection.json", description: "All implemented method/path combinations, verified against createRoutes(). Use the local frontend proxy with both servers running. Cookie-based auth; no bearer token or gateway secret is needed in Postman. Set credentials locally. Choose the appropriate role and run requests individually; this is an endpoint catalog, not a single sequential collection run. Uploads, password changes and admin writes have side effects. See docs/postman-testing.md for workflows and prerequisites." }, auth: { type: "noauth" }, variable: Object.entries(defaults).map(([key, value]) => ({ key, value, type: "string" })), event: [{ listen: "prerequest", script: { type: "text/javascript", exec: pre } }], item: folders };
 const normalize = path => path.replace(/\[\w+\]|\{\{\w+\}\}/g, ":id");
 const actual = [...createRoutes()].flatMap(([path, handler]) => handler.allowedMethods.map(method => `${method} ${normalize(path)}`)).sort();
 const included = folders.flatMap(f => f.item.map(i => `${i.request.method} ${normalize(i.request.url.replace('{{baseUrl}}', '/api'))}`)).sort();
@@ -111,7 +103,7 @@ await prepare({
 });
 if (JSON.parse(preparedBody).password !== specialPassword || csrfHeader.value !== "test-token") throw new Error("Pre-request script verification failed");
 fs.writeFileSync("docs/GetHired.postman_collection.json", JSON.stringify(collection, null, 2) + "\n");
-const env = { name: "GetHired · Local", values: ["baseUrl", "origin", "identifier", "password", "newPassword", "studentEmail", "recoveryEmail", "otpCode", "invitationTokenHash"].map(key => ({ key, value: defaults[key], enabled: true, type: /password|otpCode|TokenHash/i.test(key) ? "secret" : "default" })), _postman_variable_scope: "environment" };
+const env = { name: "GetHired · Local", values: ["baseUrl", "origin", "identifier", "password", "newPassword", "studentEmail"].map(key => ({ key, value: defaults[key], enabled: true, type: /password|otpCode|TokenHash/i.test(key) ? "secret" : "default" })), _postman_variable_scope: "environment" };
 fs.writeFileSync("docs/GetHired.local.postman_environment.json", JSON.stringify(env, null, 2) + "\n");
 fs.writeFileSync("docs/postman-endpoints.md", "# Postman endpoint coverage\n\nGenerated from the collection and checked against the runtime route registry.\n\n" + folders.map(f => `## ${f.name}\n\n| Method | Path | Description |\n| --- | --- | --- |\n` + f.item.map(i => `| ${i.request.method} | \`${i.request.url.replace('{{baseUrl}}', '/api')}\` | ${i.name.split(' — ')[1]} |`).join('\n')).join('\n\n') + '\n');
 console.log(`Verified ${actual.length} method/path combinations in ${folders.length} folders; collection, environment and inventory written.`);

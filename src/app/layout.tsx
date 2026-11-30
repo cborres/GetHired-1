@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "GetHired - DCISM Practicum & Career Platform",
   description:
     "Browse verified DCISM industry partners, save your top picks, and prepare with AI mock interviews.",
+  icons: { icon: "/getHiredLogo.png" },
 }
 
 export default function RootLayout({

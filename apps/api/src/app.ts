@@ -26,7 +26,7 @@ export default function createApp(transport: TransportConfig) {
         throw new ApiError("NOT_FOUND")
       const url = new URL(request.originalUrl, "http://api.internal")
       const match = url.pathname.match(/^(\/api\/(?:admin\/companies|companies|me\/bookmarks))\/([^/]+)$/)
-      const studentMatch = url.pathname.match(/^\/api\/admin\/students\/([^/]+)(\/invitations)?$/)
+      const studentMatch = url.pathname.match(/^\/api\/admin\/students\/([^/]+)(\/password)?$/)
       const bankMatch = url.pathname.match(/^(\/api\/(?:admin\/categories|admin\/questions|categories))\/([^/]+)(\/questions|\/pipeline)?$/)
       const attemptMatch = url.pathname.match(/^\/api\/me\/interview-attempts\/([^/]+)(?:\/(complete)|\/answers\/([^/]+)(\/submit)?)?$/)
       const template = attemptMatch ? `/api/me/interview-attempts/[attemptId]${attemptMatch[2] ? "/complete" : attemptMatch[3] ? `/answers/[questionId]${attemptMatch[4] ?? ""}` : ""}` : bankMatch ? `${bankMatch[1]}/[id]${bankMatch[3] ?? ""}` : studentMatch ? `/api/admin/students/[studentId]${studentMatch[2] ?? ""}` : match ? `${match[1]}/[companyId]` : url.pathname

@@ -381,7 +381,7 @@ export default function CompanyCard({
               target="_blank"
               rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
-              className="truncate text-[#0066FF] hover:underline"
+              className="truncate text-[#0066FF] hover:underline py-1 -my-1"
             >
               {company.website.replace(/^https?:\/\//, "")}
             </a>
@@ -419,7 +419,7 @@ export default function CompanyCard({
                   e.stopPropagation()
                   onEdit?.(company)
                 }}
-                className="font-semibold text-[#0066FF] hover:underline cursor-pointer"
+                className="font-semibold text-[#0066FF] hover:underline cursor-pointer py-1 -my-1"
               >
                 Edit Details →
               </button>
@@ -446,7 +446,7 @@ export default function CompanyCard({
                   e.stopPropagation()
                   onToggleCompare(company)
                 }}
-                className={`flex items-center gap-1.5 text-[11px] font-medium transition-colors cursor-pointer px-2 py-0.5 rounded-full ${
+                className={`flex items-center gap-1.5 text-[11px] font-medium transition-colors cursor-pointer px-2 py-1 min-h-6 rounded-full ${
                   isComparing
                     ? "text-[#0073ff] bg-[#dfe9ff] font-semibold"
                     : "text-slate-400 hover:text-slate-600 hover:bg-slate-100"
@@ -473,7 +473,7 @@ export default function CompanyCard({
                 e.stopPropagation()
                 onViewMore?.(company)
               }}
-              className="text-slate-500 hover:text-[#0066FF] font-medium transition-colors cursor-pointer"
+              className="text-slate-500 hover:text-[#0066FF] font-medium transition-colors cursor-pointer py-1 -my-1"
             >
               Know More →
             </button>

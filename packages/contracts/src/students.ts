@@ -12,8 +12,5 @@ export interface Student extends StudentInput {
   studentNumber: string
   status: "pending" | "active" | "inactive"
 }
-export interface SignupInput extends StudentInput { password: string }
-export interface ChallengeResponse { message: string; challengeId: string }
-// Resubmit the chosen password from browser memory after proving ownership.
-// Supabase does not replace passwords on repeated unverified signups.
-export interface SignupVerification { challengeId: string; code: string; newPassword: string }
+/** Admin-created student: the admin sets the first password (no self-service signup). */
+export interface StudentCreateInput extends StudentInput { password: string }

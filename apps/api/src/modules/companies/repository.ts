@@ -10,9 +10,11 @@ type Query = ReturnType<typeof companyQuery>
 const projection = `c.id, c.name, c.industry, c.type, c.specializations, c.location, c.slots, c.description,
   coalesce(i.url, '/getHiredLogo.png') as image, c.website, c.email, c.phone, c.hours, c.status,
   c.verified, c.verified_on`
+const adminProjection = `${projection}, c.verified_at, r.display_name as verified_by`
 const joined = `gethired_private.companies c left join gethired_private.company_images i on i.id = c.image_id`
+const adminJoined = `${joined} left join gethired_private.accounts r on r.id = c.verified_by`
 async function get(client: SqlClient, id: string, admin = false): Promise<Company> {
-  const result = await client.query(`select ${projection} from ${joined} where c.id=$1 ${admin ? "" : "and c.status='active'"}`, [id])
+  const result = await client.query(`select ${admin ? adminProjection : projection} from ${admin ? adminJoined : joined} where c.id=$1 ${admin ? "" : "and c.status='active'"}`, [id])
   if (!result.rows[0]) throw new ApiError("NOT_FOUND")
   return result.rows[0] as Company
 }
@@ -34,7 +36,7 @@ export function createCompanyRepository(pool: SqlPool) {
         // Unfiltered so the student industry chips stay stable while filtering.
         const facets = !admin && !bookmarks ? `, coalesce((select json_agg(json_build_object('name', industry, 'count', n) order by n desc, industry) from (select industry, count(*)::int n from gethired_private.companies where status='active' and industry<>'' group by industry) f),'[]'::json) as industries` : ""
         const result = await client.query(`with matches as (
-          select ${projection}${saved}${bookmarks ? ', b.created_at as "createdAt", c.id as "companyId"' : ""} from ${joined}
+          select ${admin ? adminProjection : projection}${saved}${bookmarks ? ', b.created_at as "createdAt", c.id as "companyId"' : ""} from ${admin ? adminJoined : joined}
           ${bookmarks ? "join gethired_private.bookmarks b on b.company_id=c.id" : ""}
           where ${filters.join(" and ")}
         ), page as (select * from matches order by lower(name), id limit ${bind(query.pageSize)} offset ${bind((query.page - 1) * query.pageSize)})
@@ -55,18 +57,24 @@ export function createCompanyRepository(pool: SqlPool) {
     },
     save(actor: Principal, requestId: string, input: Partial<CompanyInput>, id?: string, authorization?: AuthorizationTransaction) {
       return authorizedTransaction(pool, actor, "companies:write", async client => {
+        let previousVerification: unknown
         if (id) {
-          const locked = await client.query("select id from gethired_private.companies where id=$1 for update", [id])
+          const locked = await client.query("select id, verified from gethired_private.companies where id=$1 for update", [id])
           if (!locked.rows.length) throw new ApiError("NOT_FOUND")
+          previousVerification = locked.rows[0].verified
         }
+        const reviewed = "verified" in input && (!id || input.verified !== previousVerification)
         if (input.imageId) {
           const image = await client.query("select id from gethired_private.company_images where id=$1 and state='ready' for update", [input.imageId])
           if (!image.rows.length) throw new ApiError("VALIDATION_ERROR", { fieldErrors: { imageId: ["Upload a valid image first."] } })
         }
-        const entries = Object.entries(input).map(([key, value]) => [key === "imageId" ? "image_id" : key, value] as const)
+        const entries: (readonly [string, unknown])[] = Object.entries(input).map(([key, value]) => [key === "imageId" ? "image_id" : key, value] as const)
+        if (reviewed) entries.push(["verified_by", actor.id])
         const values = entries.map(([, value]) => value)
-        const result = id ? await client.query(`update gethired_private.companies set ${entries.map(([key], n) => `${key}=$${n+1}`).join(",")}, updated_at=clock_timestamp() where id=$${values.length+1} returning id`, [...values, id])
-          : await client.query(`insert into gethired_private.companies(${entries.map(([key]) => key).join(",")}) values (${values.map((_, n) => `$${n+1}`).join(",")}) returning id`, values)
+        // The review time always comes from the database clock, never the browser.
+        const reviewedAt = reviewed ? ", verified_at=clock_timestamp()" : ""
+        const result = id ? await client.query(`update gethired_private.companies set ${entries.map(([key], n) => `${key}=$${n+1}`).join(",")}${reviewedAt}, updated_at=clock_timestamp() where id=$${values.length+1} returning id`, [...values, id])
+          : await client.query(`insert into gethired_private.companies(${entries.map(([key]) => key).join(",")}${reviewed ? ",verified_at" : ""}) values (${values.map((_, n) => `$${n+1}`).join(",")}${reviewed ? ",clock_timestamp()" : ""}) returning id`, values)
         const resourceId = result.rows[0].id
         await appendAudit(client, { actorId: actor.id, requestId, action: id ? "company.updated" : "company.created", resourceType: "company", resourceId })
         return get(client, resourceId, true)

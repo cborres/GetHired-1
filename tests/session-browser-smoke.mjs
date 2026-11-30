@@ -18,8 +18,7 @@ const sessions = new Map()
 let expired = false, outage = false, refreshes = 0, lastRemember
 let holdSessionCheck, sessionCheckHeld = false
 let holdOldSearch, oldSearchHeld = false, holdSecondPage, secondPageHeld = false
-const onboardingRequests = [], registry = new Map()
-let invitations = 0
+const registry = new Map(), passwordSets = []
 const companyId = randomUUID(), savedCompanies = new Set()
 const categoryId = randomUUID(), questionId = randomUUID()
 let category = { id: categoryId, name: "B6 Browser Track", description: "Browser practice", color: "#112233", bg: "#ffffff", status: "active", pipeline: "Intro", phases: [{ id: "intro", label: "Introduction", shortLabel: "Intro", types: ["Introduction"], count: 1 }] }
@@ -114,18 +113,6 @@ const fixture = createServer(async (req, res) => {
     const rows = url.pathname.endsWith("/questions") ? [bankQuestion] : category.status === "active" || role === "admin" ? [category] : []
     return res.end(JSON.stringify({ data: rows, meta: { page: 1, pageSize: 100, total: rows.length }, requestId: randomUUID() }))
   }
-  if (/^\/api\/auth\/(signup|password-reset|invitations)/.test(url.pathname)) {
-    let raw = ""; for await (const chunk of req) raw += chunk
-    const body = JSON.parse(raw); onboardingRequests.push({ path: url.pathname, body })
-    if (["/api/auth/signup", "/api/auth/signup/resend", "/api/auth/password-reset/request"].includes(url.pathname))
-      return finish(202, { message: "Check your email for your code.", challengeId: randomUUID() })
-    if (url.pathname.endsWith("/verify")) {
-      if (body.code !== "123456") return finish(400, null, "INVALID_VERIFICATION_CODE")
-      return finish(200, url.pathname.includes("signup") ? { accountReady: true, status: "active" } : { verified: true })
-    }
-    if (url.pathname === "/api/auth/password-reset/complete") { sessions.clear(); return finish(200, { passwordUpdated: true }) }
-    return finish(200, { accountReady: true })
-  }
   if (url.pathname.startsWith("/api/admin/students")) {
     if (role !== "admin") return finish(role ? 403 : 401, null, role ? "FORBIDDEN" : "UNAUTHENTICATED")
     if (req.method === "GET") {
@@ -134,10 +121,14 @@ const fixture = createServer(async (req, res) => {
     }
     let raw = ""; for await (const chunk of req) raw += chunk
     const body = JSON.parse(raw)
-    if (url.pathname.endsWith("/invitations")) { invitations++; return finish(202, { message: "Invitation queued." }) }
+    if (url.pathname.endsWith("/password")) {
+      const id = url.pathname.split("/").at(-2); passwordSets.push({ id, password: body.password })
+      return finish(200, registry.get(id))
+    }
     if (req.method === "POST") {
-      const student = { ...body, id: randomUUID(), studentNumber: body.email.split("@")[0], status: "pending" }
-      registry.set(student.id, student); return finish(201, student)
+      const { password, ...profile } = body
+      const student = { ...profile, id: randomUUID(), studentNumber: body.email.split("@")[0], status: "active" }
+      passwordSets.push({ id: student.id, password }); registry.set(student.id, student); return finish(201, student)
     }
     const id = url.pathname.split("/").at(-1), student = { ...registry.get(id), ...body }
     registry.set(id, student); return finish(200, student)
@@ -209,7 +200,7 @@ async function tab(debugPort) {
   await call("Network.setExtraHTTPHeaders", { headers: { "x-smoke-ingress-ip": "127.0.0.1" } })
   const evaluate = async expression => {
     const result = await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text)
+    if (result.exceptionDetails) throw new Error(`${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}\n  in: ${expression.slice(0, 200)}`)
     return result.result.value
   }
   return { call, evaluate, performanceEvents, traffic, navigate: url => call("Page.navigate", { url }) }
@@ -325,12 +316,12 @@ try {
   await first.evaluate("document.querySelector('button[title=\"Save Company\"]').click()")
   await until(() => first.evaluate("!!document.querySelector('button[title=Unsave]')"), "persist bookmark")
   assert.ok(savedCompanies.has(companyId))
-  await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('know more')).click()")
+  await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim().toLowerCase().startsWith('know more')).click()")
   await until(() => first.evaluate("!!document.querySelector('button[aria-label=\"Close company details\"]') && [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Saved')"), "detail shows authoritative saved state")
-  await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Unsave').click()")
-  await until(() => first.evaluate("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Save Company')"), "detail unsaves")
-  await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save Company').click()")
-  await until(() => first.evaluate("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Saved')"), "detail saves again")
+  await first.evaluate("document.querySelector('button[aria-label=\"Close company details\"]').previousElementSibling.click()")
+  await until(() => first.evaluate("document.querySelector('button[aria-label=\"Close company details\"]').previousElementSibling.textContent.trim() === 'Save'"), "detail unsaves")
+  await first.evaluate("document.querySelector('button[aria-label=\"Close company details\"]').previousElementSibling.click()")
+  await until(() => first.evaluate("document.querySelector('button[aria-label=\"Close company details\"]').previousElementSibling.textContent.trim() === 'Saved'"), "detail saves again")
   await first.evaluate("document.querySelector('button[aria-label=\"Close company details\"]').click()")
   await delay(150)
   await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Home').click()")
@@ -391,7 +382,7 @@ try {
   await first.evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Continue').click()")
   await until(()=>first.evaluate("document.body.innerText.includes('Interview complete')"),'MCQ completion')
   await first.evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Back to categories').click()")
-  await until(()=>first.evaluate("document.body.innerText.includes('Saved interviews') && document.body.innerText.includes('100/100')"),'saved scored history')
+  await until(()=>first.evaluate("document.body.innerText.includes('Saved Interviews') && document.body.innerText.includes('100/100')"),'saved scored history')
   bankQuestion = originalQuestion
   await first.navigate(`${base}/dashboard`)
   const wrongRole = await fetch(`${base}/admin`, { headers: { ...ingress, cookie: `b3-test-session=${studentCookie}` } })
@@ -436,10 +427,12 @@ try {
   await until(() => first.evaluate("location.pathname === '/admin' && document.body.innerText.includes('Browser Test Admin') && !document.querySelector('[role=status]')"), "admin login")
   await until(() => first.evaluate("!!document.querySelector('button[title=\"Edit Company\"]')"), "admin company list")
   assert.equal(first.traffic.slice(adminLoginOffset).filter(t => t.path === "/api/admin/categories").length, 0, "admin bank is not eagerly loaded")
-  await first.evaluate("(() => { const select=document.querySelector('select[aria-label=\"Company status\"]');select.value='active';select.dispatchEvent(new Event('change',{bubbles:true})); })()")
+  await first.evaluate("document.querySelector('button[aria-label=\"Company status\"]').click()")
+  await first.evaluate("[...document.querySelector('button[aria-label=\"Company status\"]').parentElement.querySelectorAll('button')].find(b => b.textContent.trim() === 'Active').click()")
   await delay(100)
   assert.equal(await first.evaluate("window.__searchDebounces"), 0, "filter edits are immediate")
-  await first.evaluate("(() => { const select=document.querySelector('select[aria-label=\"Company status\"]');select.value='all';select.dispatchEvent(new Event('change',{bubbles:true})); })()")
+  await first.evaluate("document.querySelector('button[aria-label=\"Company status\"]').click()")
+  await first.evaluate("[...document.querySelector('button[aria-label=\"Company status\"]').parentElement.querySelectorAll('button')].find(b => b.textContent.trim() === 'All').click()")
   await until(() => first.evaluate("!document.querySelector('[role=status]')"), "filter reset loaded")
   assert.equal(first.traffic.slice(adminLoginOffset).filter(t => t.path === "/api/auth/me").length, 0, "admin mount does not revalidate server session")
   expired = true
@@ -471,17 +464,22 @@ try {
       for (const [name,value] of ${JSON.stringify(Object.entries(fields))}) { const input = document.querySelector('input[name="'+name+'"]'); setter.call(input,value); input.dispatchEvent(new Event('input',{bubbles:true})); }
     })()`)
   }
-  await fill({ firstName: "Registry", lastName: "Student", email: "87654321@usc.edu.ph" })
+  await fill({ firstName: "Registry", lastName: "Student", email: "87654321@usc.edu.ph", password: "admin starting password" })
   await first.evaluate("document.querySelector('[role=dialog] form').requestSubmit()")
   await until(() => first.evaluate("!document.querySelector('[role=dialog]') && document.body.innerText.includes('Registry Student')"), "registry student saved")
   assert.equal(registry.size, 1)
-  await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Send invitation').click()")
-  await until(() => invitations === 1, "invitation requested")
-  await until(() => first.evaluate("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Edit' && !b.disabled)"), "registry reload after invitation")
+  assert.deepEqual(passwordSets.map(p => p.password), ["admin starting password"])
+  await until(() => first.evaluate("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Edit' && !b.disabled)"), "registry reload after create")
   await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Edit').click()")
   await fill({ firstName: "Updated" })
   await first.evaluate("document.querySelector('[role=dialog] form').requestSubmit()")
   await until(() => first.evaluate("!document.querySelector('[role=dialog]') && document.body.innerText.includes('Updated Student')"), "registry edit saved")
+  assert.equal(passwordSets.length, 1, "blank password field keeps the current password")
+  await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Edit').click()")
+  await fill({ password: "admin reset password" })
+  await first.evaluate("document.querySelector('[role=dialog] form').requestSubmit()")
+  await until(() => passwordSets.length === 2, "admin password reset sent")
+  assert.equal(passwordSets[1].password, "admin reset password")
   await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('Interviews')).click()")
   await until(() => first.evaluate("!!document.querySelector('button[title=\"Edit Category Info\"]')"), "B6 admin categories")
   const categoryReads = first.traffic.filter(t => t.path === "/api/admin/categories" && t.method === "GET").length
@@ -535,31 +533,10 @@ try {
   await until(() => first.evaluate("!!document.querySelector('#identifier')"), "admin logout")
   await login("21100123")
   await until(() => first.evaluate("document.body.innerText.includes('B4 Updated Partner')"), "admin change visible to student after login/refetch")
-  await first.navigate(`${base}/signup`)
-  await until(() => first.evaluate("Object.keys(document.querySelector('input[name=firstName]') ?? {}).some(k => k.startsWith('__reactProps$'))"), "signup form hydrated")
-  await fill({ firstName: "Signup", lastName: "Student", email: "12345678@usc.edu.ph", newPassword: "browser chosen password" })
-  await first.evaluate("document.querySelector('form').requestSubmit()")
-  await until(() => first.evaluate("!!document.querySelector('input[name=code]')"), "signup code form")
-  await fill({ code: "999999" }); await first.evaluate("document.querySelector('form').requestSubmit()")
-  await until(() => first.evaluate("document.querySelector('[role=alert]')?.textContent.includes('INVALID_VERIFICATION_CODE')"), "wrong signup code displayed")
-  await fill({ code: "123456" }); await first.evaluate("document.querySelector('form').requestSubmit()")
-  await until(() => first.evaluate("document.body.innerText.includes('Your account is active.')"), "signup verified")
-  assert.equal(onboardingRequests.find(r => r.path === "/api/auth/signup").body.course, "BS Computer Science")
-  assert.equal(onboardingRequests.filter(r => r.path === "/api/auth/signup/verify").at(-1).body.newPassword, "browser chosen password")
-  await first.navigate(`${base}/password-reset`)
-  await until(() => first.evaluate("Object.keys(document.querySelector('input[name=email]') ?? {}).some(k => k.startsWith('__reactProps$'))"), "recovery form hydrated")
-  await fill({ email: "12345678@usc.edu.ph" }); await first.evaluate("document.querySelector('form').requestSubmit()")
-  await until(() => first.evaluate("!!document.querySelector('input[name=code]')"), "recovery code")
-  await fill({ code: "123456" }); await first.evaluate("document.querySelector('form').requestSubmit()")
-  await until(() => first.evaluate("!!document.querySelector('input[name=newPassword]')"), "new password form")
-  await fill({ newPassword: "browser reset password" }); await first.evaluate("document.querySelector('form').requestSubmit()")
-  await until(() => first.evaluate("document.body.innerText.includes('all devices have been signed out')"), "recovery complete")
-  await first.navigate(`${base}/invite#token_hash=${"a".repeat(56)}`)
-  await until(() => first.evaluate("!!document.querySelector('input[name=newPassword]') && location.hash === ''"), "invitation fragment removed")
-  await fill({ newPassword: "browser invite password" }); await first.evaluate("document.querySelector('form').requestSubmit()")
-  await until(() => first.evaluate("document.body.innerText.includes('Your account is active.')"), "invitation accepted")
-  assert.equal(onboardingRequests.at(-1).body.tokenHash, "a".repeat(56))
-  console.log("Browser smoke passed: sessions, companies/bookmarks, registry/onboarding, API categories, shortages, written responses, autosave/resume, evaluation failure/retry, scored history, Coding MCQ grading/completion, admin MCQ editing, and private rubric/answer-key projections. Uses isolated HTTP fixtures; hosted authenticated flows were not exercised.")
+  assert.equal(await first.evaluate("document.body.innerText.includes('Create an account') || document.body.innerText.includes('Forgot password?')"), false)
+  for (const path of ["/signup", "/password-reset", "/invite"])
+    assert.equal((await fetch(`${base}${path}`)).status, 404, `${path} was removed`)
+  console.log("Browser smoke passed: sessions, companies/bookmarks, registry and admin-set passwords, API categories, shortages, written responses, autosave/resume, evaluation failure/retry, scored history, Coding MCQ grading/completion, admin MCQ editing, and private rubric/answer-key projections. Uses isolated HTTP fixtures; hosted authenticated flows were not exercised.")
 } finally {
   for (const ws of sockets) ws.close()
   for (const child of children.reverse()) if (child.exitCode === null) child.kill()

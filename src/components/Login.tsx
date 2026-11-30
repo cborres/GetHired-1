@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import Link from "next/link"
 import { apiClient } from "@/lib/api-client"
 
 interface Props {
@@ -265,12 +264,9 @@ export default function Login({ onBack }: Props = {}) {
                   <span>Remember me</span>
                 </button>
 
-                <Link
-                  href="/password-reset"
-                  className="text-[13.5px] font-medium text-[#0066FF] hover:text-[#0052cc] hover:underline cursor-pointer"
-                >
-                  Forgot password?
-                </Link>
+                <span className="text-[12.5px] text-slate-500">
+                  Forgot your password? Ask the OJT coordinator.
+                </span>
               </div>
 
               {}
@@ -316,18 +312,9 @@ export default function Login({ onBack }: Props = {}) {
                 </button>
               </div>
 
-              {}
-              <div className="text-center pt-2">
-                <p className="text-[13.5px] text-slate-500">
-                  Don&apos;t have an account?{" "}
-                  <Link
-                    href="/signup"
-                    className="font-medium text-blue-600 hover:underline"
-                  >
-                    Create an account
-                  </Link>
-                </p>
-              </div>
+              <p className="text-center pt-2 text-[13.5px] text-slate-500">
+                Accounts are created by the DCISM OJT coordinator.
+              </p>
             </form>
           </div>
         </div>
