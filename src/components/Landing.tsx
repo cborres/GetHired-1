@@ -1147,7 +1147,7 @@ export default function Landing({ onLogin }: { onLogin?: () => void } = {}) {
               onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
               disabled={currentStep === 0}
               aria-label="Previous step"
-              className="hidden sm:flex absolute left-[-60px] top-1/2 -translate-y-1/2 w-12 h-12 bg-[#0073ff] rounded-full items-center justify-center text-white hover:bg-[#0052cc] hover:scale-105 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 shadow-lg shadow-blue-200 z-10 cursor-pointer"
+              className="hidden lg:flex absolute left-[-60px] top-1/2 -translate-y-1/2 w-12 h-12 bg-[#0073ff] rounded-full items-center justify-center text-white hover:bg-[#0052cc] hover:scale-105 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 shadow-lg shadow-blue-200 z-10 cursor-pointer"
             >
               <svg
                 width="18"
@@ -1180,11 +1180,13 @@ export default function Landing({ onLogin }: { onLogin?: () => void } = {}) {
                 >
                   {steps[currentStep].title}
                 </span>
-                <div className="ml-auto hidden sm:flex gap-2">
+                <div className="ml-auto hidden lg:flex gap-2">
                   {steps.map((_, i) => (
                     <button
                       key={i}
                       onClick={() => setCurrentStep(i)}
+                      aria-label={`Go to step ${i + 1}`}
+                      aria-current={i === currentStep ? "step" : undefined}
                       className={`h-2 rounded-full transition-all ${
                         i === currentStep
                           ? "bg-[#4869ff] w-6"
@@ -1221,13 +1223,13 @@ export default function Landing({ onLogin }: { onLogin?: () => void } = {}) {
               }
               disabled={currentStep === steps.length - 1}
               aria-label="Next step"
-              className="hidden sm:flex absolute right-[-60px] top-1/2 -translate-y-1/2 w-12 h-12 bg-[#0073ff] rounded-full items-center justify-center text-white text-2xl font-bold hover:bg-[#0052cc] hover:scale-105 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 shadow-lg shadow-blue-200 z-10 cursor-pointer"
+              className="hidden lg:flex absolute right-[-60px] top-1/2 -translate-y-1/2 w-12 h-12 bg-[#0073ff] rounded-full items-center justify-center text-white text-2xl font-bold hover:bg-[#0052cc] hover:scale-105 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 shadow-lg shadow-blue-200 z-10 cursor-pointer"
             >
               ›
             </button>
 
             {}
-            <div className="flex items-center justify-between mt-4 sm:hidden px-1">
+            <div className="flex items-center justify-between mt-4 lg:hidden px-1">
               <button
                 onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
                 disabled={currentStep === 0}
@@ -1241,6 +1243,8 @@ export default function Landing({ onLogin }: { onLogin?: () => void } = {}) {
                   <button
                     key={i}
                     onClick={() => setCurrentStep(i)}
+                    aria-label={`Go to step ${i + 1}`}
+                    aria-current={i === currentStep ? "step" : undefined}
                     className={`h-2 rounded-full transition-all ${
                       i === currentStep ? "bg-[#4869ff] w-5" : "bg-gray-200 w-2"
                     }`}

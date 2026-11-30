@@ -533,14 +533,14 @@ export default function StudentRegistry() {
           <button
             disabled={loading || page === 1}
             onClick={() => setPage((p) => p - 1)}
-            className="disabled:opacity-40"
+            className="px-3 py-1.5 rounded-lg hover:bg-slate-100 disabled:opacity-40"
           >
             Previous
           </button>
           <button
             disabled={loading || page * 20 >= total}
             onClick={() => setPage((p) => p + 1)}
-            className="disabled:opacity-40"
+            className="px-3 py-1.5 rounded-lg hover:bg-slate-100 disabled:opacity-40"
           >
             Next
           </button>

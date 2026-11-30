@@ -647,6 +647,7 @@ function ImageCropperModal({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close image editor"
             className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all cursor-pointer"
           >
             <XIcon />
@@ -1451,6 +1452,7 @@ export default function AdminDashboard() {
                     <input
                       type="text"
                       placeholder="Search company name, location, niche..."
+                      aria-label="Search companies"
                       value={companySearch}
                       onChange={(e) => setCompanySearch(e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-full pl-10 pr-4 py-2 text-[13px] outline-none focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/10 transition-all text-slate-700 placeholder:text-slate-400"
@@ -1827,7 +1829,8 @@ export default function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setIsCompanyModalOpen(false)}
-                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all cursor-pointer"
+                aria-label="Close company form"
+                className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-all cursor-pointer"
               >
                 <XIcon />
               </button>
@@ -1920,6 +1923,7 @@ export default function AdminDashboard() {
                     <input
                       type="text"
                       placeholder="e.g. Software Development"
+                      aria-label="Industry"
                       value={compForm.industry ?? ""}
                       onChange={(e) =>
                         setCompForm({ ...compForm, industry: e.target.value })
@@ -1938,6 +1942,7 @@ export default function AdminDashboard() {
                     <input
                       type="text"
                       placeholder="e.g. Software Services / Agency"
+                      aria-label="Company type"
                       value={compForm.type ?? ""}
                       onChange={(e) =>
                         setCompForm({ ...compForm, type: e.target.value })
@@ -1952,6 +1957,7 @@ export default function AdminDashboard() {
                     <input
                       type="text"
                       placeholder="e.g. Cebu IT Park, Cebu City"
+                      aria-label="Location"
                       value={compForm.location ?? ""}
                       onChange={(e) =>
                         setCompForm({ ...compForm, location: e.target.value })
@@ -1970,6 +1976,7 @@ export default function AdminDashboard() {
                     <input
                       type="text"
                       placeholder="e.g. fullscale.io"
+                      aria-label="Website"
                       value={compForm.website ?? ""}
                       onChange={(e) =>
                         setCompForm({ ...compForm, website: e.target.value })
@@ -1984,6 +1991,7 @@ export default function AdminDashboard() {
                     <input
                       type="email"
                       placeholder="e.g. careers@company.com"
+                      aria-label="Email address"
                       value={compForm.email ?? ""}
                       onChange={(e) =>
                         setCompForm({ ...compForm, email: e.target.value })
@@ -2002,6 +2010,7 @@ export default function AdminDashboard() {
                     <input
                       type="text"
                       placeholder="e.g. +63 32 412 8888"
+                      aria-label="Contact phone"
                       value={compForm.phone ?? ""}
                       onChange={(e) =>
                         setCompForm({ ...compForm, phone: e.target.value })
@@ -2016,6 +2025,7 @@ export default function AdminDashboard() {
                     <input
                       type="text"
                       placeholder="e.g. Mon – Fri, 9:00 AM – 6:00 PM"
+                      aria-label="Office hours"
                       value={compForm.hours ?? ""}
                       onChange={(e) =>
                         setCompForm({ ...compForm, hours: e.target.value })
@@ -2067,6 +2077,7 @@ export default function AdminDashboard() {
                   <textarea
                     rows={3}
                     placeholder="Provide a clear, brief overview of the company, practicum tracks, and work culture..."
+                    aria-label="Description"
                     value={compForm.description ?? ""}
                     onChange={(e) =>
                       setCompForm({ ...compForm, description: e.target.value })

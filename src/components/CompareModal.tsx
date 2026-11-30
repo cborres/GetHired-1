@@ -340,7 +340,7 @@ export default function CompareModal({
                             href={company.website}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex items-center gap-1.5 text-blue-600 hover:underline truncate"
+                            className="flex items-center gap-1.5 text-blue-600 hover:underline truncate min-h-6"
                           >
                             <GlobeIcon />
                             <span className="truncate">{company.website.replace(/^https?:\/\//, "")}</span>
@@ -349,7 +349,7 @@ export default function CompareModal({
                         {company.email && (
                           <a
                             href={`mailto:${company.email}`}
-                            className="flex items-center gap-1.5 text-gray-600 hover:text-blue-600 truncate"
+                            className="flex items-center gap-1.5 text-gray-600 hover:text-blue-600 truncate min-h-6"
                           >
                             <MailIcon />
                             <span className="truncate">{company.email}</span>

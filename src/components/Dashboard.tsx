@@ -1060,6 +1060,7 @@ function ExploreView({
           <input
             type="text"
             placeholder="Search companies, specializations, or locations..."
+            aria-label="Search companies"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="flex-1 outline-none text-[13.5px] text-slate-700 placeholder-slate-400 min-w-0 bg-transparent font-medium"
@@ -1710,8 +1711,9 @@ export default function Dashboard() {
                   <button
                     type="button"
                     onClick={() => removeCompare(c.id)}
-                    className="text-slate-400 hover:text-red-500 transition-colors ml-0.5 cursor-pointer text-[12px] leading-none"
+                    className="text-slate-400 hover:text-red-500 transition-colors ml-0.5 cursor-pointer text-[12px] leading-none w-6 h-6 -my-1.5 -mr-1.5 flex items-center justify-center rounded-full shrink-0"
                     title="Remove"
+                    aria-label={`Remove ${c.name} from comparison`}
                   >
                     ✕
                   </button>
@@ -1728,7 +1730,7 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={clearCompare}
-              className="text-[12px] text-slate-400 hover:text-slate-600 font-medium hover:underline shrink-0 cursor-pointer"
+              className="text-[12px] text-slate-400 hover:text-slate-600 font-medium hover:underline shrink-0 cursor-pointer py-1 -my-1 px-1"
             >
               Clear
             </button>

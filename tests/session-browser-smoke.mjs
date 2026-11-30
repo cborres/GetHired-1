@@ -200,7 +200,7 @@ async function tab(debugPort) {
   await call("Network.setExtraHTTPHeaders", { headers: { "x-smoke-ingress-ip": "127.0.0.1" } })
   const evaluate = async expression => {
     const result = await call("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text)
+    if (result.exceptionDetails) throw new Error(`${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}\n  in: ${expression.slice(0, 200)}`)
     return result.result.value
   }
   return { call, evaluate, performanceEvents, traffic, navigate: url => call("Page.navigate", { url }) }
@@ -316,12 +316,12 @@ try {
   await first.evaluate("document.querySelector('button[title=\"Save Company\"]').click()")
   await until(() => first.evaluate("!!document.querySelector('button[title=Unsave]')"), "persist bookmark")
   assert.ok(savedCompanies.has(companyId))
-  await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim().startsWith('know more')).click()")
+  await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim().toLowerCase().startsWith('know more')).click()")
   await until(() => first.evaluate("!!document.querySelector('button[aria-label=\"Close company details\"]') && [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Saved')"), "detail shows authoritative saved state")
-  await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Unsave').click()")
-  await until(() => first.evaluate("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Save Company')"), "detail unsaves")
-  await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Save Company').click()")
-  await until(() => first.evaluate("[...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Saved')"), "detail saves again")
+  await first.evaluate("document.querySelector('button[aria-label=\"Close company details\"]').previousElementSibling.click()")
+  await until(() => first.evaluate("document.querySelector('button[aria-label=\"Close company details\"]').previousElementSibling.textContent.trim() === 'Save'"), "detail unsaves")
+  await first.evaluate("document.querySelector('button[aria-label=\"Close company details\"]').previousElementSibling.click()")
+  await until(() => first.evaluate("document.querySelector('button[aria-label=\"Close company details\"]').previousElementSibling.textContent.trim() === 'Saved'"), "detail saves again")
   await first.evaluate("document.querySelector('button[aria-label=\"Close company details\"]').click()")
   await delay(150)
   await first.evaluate("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Home').click()")
@@ -382,7 +382,7 @@ try {
   await first.evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Continue').click()")
   await until(()=>first.evaluate("document.body.innerText.includes('Interview complete')"),'MCQ completion')
   await first.evaluate("[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Back to categories').click()")
-  await until(()=>first.evaluate("document.body.innerText.includes('Saved interviews') && document.body.innerText.includes('100/100')"),'saved scored history')
+  await until(()=>first.evaluate("document.body.innerText.includes('Saved Interviews') && document.body.innerText.includes('100/100')"),'saved scored history')
   bankQuestion = originalQuestion
   await first.navigate(`${base}/dashboard`)
   const wrongRole = await fetch(`${base}/admin`, { headers: { ...ingress, cookie: `b3-test-session=${studentCookie}` } })
@@ -427,10 +427,12 @@ try {
   await until(() => first.evaluate("location.pathname === '/admin' && document.body.innerText.includes('Browser Test Admin') && !document.querySelector('[role=status]')"), "admin login")
   await until(() => first.evaluate("!!document.querySelector('button[title=\"Edit Company\"]')"), "admin company list")
   assert.equal(first.traffic.slice(adminLoginOffset).filter(t => t.path === "/api/admin/categories").length, 0, "admin bank is not eagerly loaded")
-  await first.evaluate("(() => { const select=document.querySelector('select[aria-label=\"Company status\"]');select.value='active';select.dispatchEvent(new Event('change',{bubbles:true})); })()")
+  await first.evaluate("document.querySelector('button[aria-label=\"Company status\"]').click()")
+  await first.evaluate("[...document.querySelector('button[aria-label=\"Company status\"]').parentElement.querySelectorAll('button')].find(b => b.textContent.trim() === 'Active').click()")
   await delay(100)
   assert.equal(await first.evaluate("window.__searchDebounces"), 0, "filter edits are immediate")
-  await first.evaluate("(() => { const select=document.querySelector('select[aria-label=\"Company status\"]');select.value='all';select.dispatchEvent(new Event('change',{bubbles:true})); })()")
+  await first.evaluate("document.querySelector('button[aria-label=\"Company status\"]').click()")
+  await first.evaluate("[...document.querySelector('button[aria-label=\"Company status\"]').parentElement.querySelectorAll('button')].find(b => b.textContent.trim() === 'All').click()")
   await until(() => first.evaluate("!document.querySelector('[role=status]')"), "filter reset loaded")
   assert.equal(first.traffic.slice(adminLoginOffset).filter(t => t.path === "/api/auth/me").length, 0, "admin mount does not revalidate server session")
   expired = true
