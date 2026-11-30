@@ -2,7 +2,7 @@
   "info": {
     "name": "GetHired · Complete API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "All implemented method/path combinations, verified against createRoutes(). Use the local frontend proxy with both servers running. Cookie-based auth; no bearer token or gateway secret is needed in Postman. Set credentials locally. Choose the appropriate role and run requests individually; this is an endpoint catalog, not a single sequential collection run. Signup, recovery, invitations, uploads and admin writes have side effects. See docs/postman-testing.md for workflows and prerequisites."
+    "description": "All implemented method/path combinations, verified against createRoutes(). Use the local frontend proxy with both servers running. Cookie-based auth; no bearer token or gateway secret is needed in Postman. Set credentials locally. Choose the appropriate role and run requests individually; this is an endpoint catalog, not a single sequential collection run. Uploads, password changes and admin writes have side effects. See docs/postman-testing.md for workflows and prerequisites."
   },
   "auth": {
     "type": "noauth"
@@ -35,21 +35,6 @@
     },
     {
       "key": "studentEmail",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "recoveryEmail",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "otpCode",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "invitationTokenHash",
       "value": "",
       "type": "string"
     },
@@ -101,16 +86,6 @@
     {
       "key": "answer",
       "value": "I built a web application and implemented its API, tests, and user interface.",
-      "type": "string"
-    },
-    {
-      "key": "signupChallengeId",
-      "value": "",
-      "type": "string"
-    },
-    {
-      "key": "recoveryChallengeId",
-      "value": "",
       "type": "string"
     }
   ],
@@ -398,358 +373,6 @@
             "body": {
               "mode": "raw",
               "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const envelope = pm.response.json(); const data = envelope.data;",
-                  "pm.test('Response includes request ID', () => pm.expect(envelope.requestId).to.be.a('string'));",
-                  "pm.test('Successful response includes data', () => pm.expect(envelope).to.have.property('data'));"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "03 · Signup and account recovery",
-      "description": "Run each flow separately. Email requests send real email. Use a test mailbox. Enter codes/token hashes locally. Passwords must be 12–128 characters. Verification/completion changes account credentials; run manually.",
-      "item": [
-        {
-          "name": "POST /auth/signup — Begin student signup (sends email) [Public]",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Origin",
-                "value": "{{origin}}"
-              },
-              {
-                "key": "X-CSRF-Token",
-                "value": "{{csrfToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/signup",
-            "description": "Access: Public. ",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Postman\",\n  \"lastName\": \"Test\",\n  \"email\": \"{{studentEmail}}\",\n  \"course\": \"BS Information Technology\",\n  \"yearLevel\": \"3rd Year\",\n  \"password\": \"{{newPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Expected HTTP 202\", () => pm.response.to.have.status(202));",
-                  "const envelope = pm.response.json(); const data = envelope.data;",
-                  "pm.test('Response includes request ID', () => pm.expect(envelope.requestId).to.be.a('string'));",
-                  "pm.test('Successful response includes data', () => pm.expect(envelope).to.have.property('data'));",
-                  "if (pm.response.code < 300 && data.challengeId !== undefined) pm.collectionVariables.set(\"signupChallengeId\", data.challengeId);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "POST /auth/signup/resend — Resend signup code [Public]",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Origin",
-                "value": "{{origin}}"
-              },
-              {
-                "key": "X-CSRF-Token",
-                "value": "{{csrfToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/signup/resend",
-            "description": "Access: Public. ",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"challengeId\": \"{{signupChallengeId}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Expected HTTP 202\", () => pm.response.to.have.status(202));",
-                  "const envelope = pm.response.json(); const data = envelope.data;",
-                  "pm.test('Response includes request ID', () => pm.expect(envelope.requestId).to.be.a('string'));",
-                  "pm.test('Successful response includes data', () => pm.expect(envelope).to.have.property('data'));",
-                  "if (pm.response.code < 300 && data.challengeId !== undefined) pm.collectionVariables.set(\"signupChallengeId\", data.challengeId);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "POST /auth/signup/verify — Verify signup and set password [Public]",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Origin",
-                "value": "{{origin}}"
-              },
-              {
-                "key": "X-CSRF-Token",
-                "value": "{{csrfToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/signup/verify",
-            "description": "Access: Public. ",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"challengeId\": \"{{signupChallengeId}}\",\n  \"code\": \"{{otpCode}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const envelope = pm.response.json(); const data = envelope.data;",
-                  "pm.test('Response includes request ID', () => pm.expect(envelope.requestId).to.be.a('string'));",
-                  "pm.test('Successful response includes data', () => pm.expect(envelope).to.have.property('data'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "POST /auth/password-reset/request — Request password reset (sends email) [Public]",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Origin",
-                "value": "{{origin}}"
-              },
-              {
-                "key": "X-CSRF-Token",
-                "value": "{{csrfToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/password-reset/request",
-            "description": "Access: Public. ",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{recoveryEmail}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Expected HTTP 202\", () => pm.response.to.have.status(202));",
-                  "const envelope = pm.response.json(); const data = envelope.data;",
-                  "pm.test('Response includes request ID', () => pm.expect(envelope.requestId).to.be.a('string'));",
-                  "pm.test('Successful response includes data', () => pm.expect(envelope).to.have.property('data'));",
-                  "if (pm.response.code < 300 && data.challengeId !== undefined) pm.collectionVariables.set(\"recoveryChallengeId\", data.challengeId);"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "POST /auth/password-reset/verify — Verify reset code [Public]",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Origin",
-                "value": "{{origin}}"
-              },
-              {
-                "key": "X-CSRF-Token",
-                "value": "{{csrfToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/password-reset/verify",
-            "description": "Access: Public. ",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"challengeId\": \"{{recoveryChallengeId}}\",\n  \"code\": \"{{otpCode}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const envelope = pm.response.json(); const data = envelope.data;",
-                  "pm.test('Response includes request ID', () => pm.expect(envelope.requestId).to.be.a('string'));",
-                  "pm.test('Successful response includes data', () => pm.expect(envelope).to.have.property('data'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "POST /auth/password-reset/complete — Set replacement password [Public]",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Origin",
-                "value": "{{origin}}"
-              },
-              {
-                "key": "X-CSRF-Token",
-                "value": "{{csrfToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/password-reset/complete",
-            "description": "Access: Public. ",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"newPassword\": \"{{newPassword}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
-                  "const envelope = pm.response.json(); const data = envelope.data;",
-                  "pm.test('Response includes request ID', () => pm.expect(envelope.requestId).to.be.a('string'));",
-                  "pm.test('Successful response includes data', () => pm.expect(envelope).to.have.property('data'));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "POST /auth/invitations/accept — Accept student invitation and set password [Public]",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              },
-              {
-                "key": "Origin",
-                "value": "{{origin}}"
-              },
-              {
-                "key": "X-CSRF-Token",
-                "value": "{{csrfToken}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": "{{baseUrl}}/auth/invitations/accept",
-            "description": "Access: Public. ",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"tokenHash\": \"{{invitationTokenHash}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1496,7 +1119,7 @@
     },
     {
       "name": "09 · Admin — Student registry",
-      "description": "Admin only. Creating a registry entry and sending an invitation are separate actions. studentEmail must be an eight-digit USC email. List supports q, course, status, page, pageSize.",
+      "description": "Admin only. Students cannot sign up; an admin creates each account with a starting password (newPassword) and can set a new one later. studentEmail must be an eight-digit USC email. List supports q, course, status, page, pageSize.",
       "item": [
         {
           "name": "GET /admin/students — List student records [Admin]",
@@ -1531,7 +1154,7 @@
           ]
         },
         {
-          "name": "POST /admin/students — Create pending student record [Admin]",
+          "name": "POST /admin/students — Create student with a starting password [Admin]",
           "request": {
             "method": "POST",
             "header": [
@@ -1556,7 +1179,7 @@
             "description": "Access: Admin. ",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Postman\",\n  \"lastName\": \"Test\",\n  \"email\": \"{{studentEmail}}\",\n  \"course\": \"BS Information Technology\",\n  \"yearLevel\": \"3rd Year\"\n}",
+              "raw": "{\n  \"firstName\": \"Postman\",\n  \"lastName\": \"Test\",\n  \"email\": \"{{studentEmail}}\",\n  \"course\": \"BS Information Technology\",\n  \"yearLevel\": \"3rd Year\",\n  \"password\": \"{{newPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1630,9 +1253,9 @@
           ]
         },
         {
-          "name": "POST /admin/students/:studentId/invitations — Send invitation to pending student [Admin]",
+          "name": "PUT /admin/students/:studentId/password — Set a new student password (signs them out everywhere) [Admin]",
           "request": {
-            "method": "POST",
+            "method": "PUT",
             "header": [
               {
                 "key": "Accept",
@@ -1651,11 +1274,11 @@
                 "value": "application/json"
               }
             ],
-            "url": "{{baseUrl}}/admin/students/{{studentId}}/invitations",
+            "url": "{{baseUrl}}/admin/students/{{studentId}}/password",
             "description": "Access: Admin. ",
             "body": {
               "mode": "raw",
-              "raw": "{}",
+              "raw": "{\n  \"password\": \"{{newPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1669,7 +1292,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Expected HTTP 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"Expected HTTP 200\", () => pm.response.to.have.status(200));",
                   "const envelope = pm.response.json(); const data = envelope.data;",
                   "pm.test('Response includes request ID', () => pm.expect(envelope.requestId).to.be.a('string'));",
                   "pm.test('Successful response includes data', () => pm.expect(envelope).to.have.property('data'));"

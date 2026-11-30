@@ -1,3 +1,8 @@
+> **Superseded on 2026-11-30.** Self-service signup, password recovery and email invitations
+> were removed. Admins now create students with a starting password (`POST /api/admin/students`)
+> and set new ones with `PUT /api/admin/students/:id/password`, which ends the student's sessions.
+> See migration `202611300002_admin_student_credentials.sql`. The text below is kept for history.
+
 # B5 student registry and onboarding
 
 Implemented locally on 2026-10-13. Hosted migrations, Supabase Auth/SMTP settings,

@@ -13,11 +13,9 @@ Enter `identifier` and `password` locally in the environment. Keep the Postman c
 
 - **Admin:** log in as an administrator. Create a test company/category/question/student as needed; successful creates capture their IDs in collection variables. List requests deliberately do not select a random existing record for later edits. Choose IDs explicitly when using existing records. Upload requires selecting a local image in the `file` form-data field; attach its returned `imageId` through a company create/update JSON body.
 - **Student:** log in as a student. Read companies, set `companyId`, and add/list/remove a bookmark. Set `categoryId` to an active category with enough active questions, then start an interview. Start/read captures the next unevaluated attempt question and its revision. Set `answer`, save or submit, then read the attempt again to advance. Complete after all questions are evaluated. Written evaluation requires configured Gemini; multiple-choice answers use an option ID. Attempt question IDs differ from question-bank IDs.
-- **Signup:** set a real test `studentEmail` matching eight digits followed by `@usc.edu.ph` and a `newPassword` of 12–128 characters. Signup captures `signupChallengeId`; enter the delivered `otpCode`, then verify. Resend captures the replacement challenge ID.
-- **Recovery:** set `recoveryEmail`; request captures `recoveryChallengeId`. Enter the email code, verify, then complete using `newPassword`. Preserve cookies throughout the flow.
-- **Invitations:** an administrator creates a pending student and sends an invitation. Acceptance uses the invitation's 56-character hex `invitationTokenHash` and `newPassword`.
+- **Student accounts:** students cannot sign up or reset their own password. Log in as an administrator, set `studentEmail` (eight digits followed by `@usc.edu.ph`) and `newPassword` (12–128 characters), then create the student. Use Set student password to change it later; that signs the student out on every device.
 
-Run requests individually or select a deliberate subset. The entire collection is an endpoint catalog, not an ordered end-to-end run: it mixes roles, logout, separate email flows and writes. Email and credential-changing requests should be executed manually with test accounts. No credentials are included in these files.
+Run requests individually or select a deliberate subset. The entire collection is an endpoint catalog, not an ordered end-to-end run: it mixes roles, logout, writes. Email and credential-changing requests should be executed manually with test accounts. No credentials are included in these files.
 
 ## Assertions and troubleshooting
 

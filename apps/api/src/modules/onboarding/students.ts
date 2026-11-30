@@ -1,4 +1,4 @@
-import type { Student, StudentInput } from "@gethired/contracts"
+import type { Student, StudentCreateInput } from "@gethired/contracts"
 import type { QueryResultRow } from "pg"
 import { ApiError } from "../../api/errors.js"
 import type { SqlPool } from "../../auth/store.js"
@@ -6,12 +6,14 @@ import type { Principal } from "../../auth/types.js"
 import { authorizedTransaction, type AuthorizationTransaction } from "../../db/transaction.js"
 import { appendAudit } from "../../db/events.js"
 import type { studentPatch, studentQuery } from "./input.js"
+import type { CredentialProvider } from "./provider.js"
 
 const select = `select a.id, a.email, a.status, p.student_number, p.first_name, p.last_name, p.course, p.year_level
   from gethired_private.accounts a join gethired_private.student_profiles p on p.account_id = a.id`
 const project = (r: QueryResultRow): Student => ({ id: r.id, email: r.email, status: r.status, studentNumber: r.student_number,
   firstName: r.first_name, lastName: r.last_name, course: r.course, yearLevel: r.year_level })
-export function createStudentRepository(pool: SqlPool) {
+export function createStudentRepository(pool: SqlPool, provider?: CredentialProvider) {
+  const credentials = () => { if (!provider) throw new ApiError("SERVICE_UNAVAILABLE"); return provider }
   return {
     list(actor: Principal, query: ReturnType<typeof studentQuery>, authorization?: AuthorizationTransaction) {
       return authorizedTransaction(pool, actor, "students:manage", async c => {
@@ -23,15 +25,51 @@ export function createStudentRepository(pool: SqlPool) {
         return { data: rows.rows.map(project), meta: { page: query.page, pageSize: query.pageSize, total: count.rows[0].total } }
       }, authorization)
     },
-    create(actor: Principal, requestId: string, input: StudentInput, authorization?: AuthorizationTransaction) {
-      return authorizedTransaction(pool, actor, "students:manage", async c => {
+    async create(actor: Principal, requestId: string, input: StudentCreateInput, authorization?: AuthorizationTransaction) {
+      const { password, ...profile } = input
+      const created = await authorizedTransaction(pool, actor, "students:manage", async c => {
         await c.query("select pg_advisory_xact_lock(hashtextextended($1, 5))", [input.email])
         if ((await c.query("select id from gethired_private.accounts where lower(email) = $1", [input.email])).rows.length) throw new ApiError("CONFLICT")
-        const result = await c.query("select gethired_private.create_pending_student($1,$2,$3,$4,$5) as id", [input.email, input.firstName, input.lastName, input.course, input.yearLevel])
+        const result = await c.query("select gethired_private.create_pending_student($1,$2,$3,$4,$5) as id", [profile.email, profile.firstName, profile.lastName, profile.course, profile.yearLevel])
         const id = result.rows[0].id
         await appendAudit(c, { actorId: actor.id, requestId, action: "student.created", resourceType: "student", resourceId: id })
-        return project((await c.query(`${select} where a.id = $1`, [id])).rows[0])
+        return id as string
       }, authorization)
+      // If this step fails the student stays "pending"; the admin can retry with Set password.
+      return this.setPassword(actor, requestId, created, password)
+    },
+    /** Sets a student's password: creates and activates the login for a pending student,
+     * or replaces it for an existing one (signing them out everywhere). */
+    async setPassword(actor: Principal, requestId: string, id: string, password: string, authorization?: AuthorizationTransaction) {
+      const account = await authorizedTransaction(pool, actor, "students:manage", async c => {
+        const row = (await c.query("select id, email, status, auth_user_id from gethired_private.accounts where id = $1 and role = 'student'", [id])).rows[0]
+        if (!row) throw new ApiError("NOT_FOUND")
+        await c.query("select pg_advisory_xact_lock(hashtextextended($1, 5))", [row.email])
+        if (row.status !== "pending") {
+          // Block logins and end every session before the password changes.
+          await c.query("select gethired_private.lock_account($1, true)", [id])
+          await c.query("update gethired_private.accounts set credentials_blocked = true where id = $1", [id])
+          await c.query("update gethired_private.sessions set revoked_at = coalesce(revoked_at, clock_timestamp()) where account_id = $1", [id])
+          await c.query(`insert into gethired_private.provider_cleanup(session_id,auth_user_id)
+            select s.id,a.auth_user_id from gethired_private.sessions s join gethired_private.accounts a on a.id = s.account_id
+            where a.id = $1 on conflict do nothing`, [id])
+        }
+        const identity = row.auth_user_id ?? (await c.query("select gethired_private.student_auth_user($1) as id", [id])).rows[0].id
+        await appendAudit(c, { actorId: actor.id, requestId, action: "student.password_set", resourceType: "student", resourceId: id })
+        return { email: row.email as string, pending: row.status === "pending", identity: identity as string | null }
+      }, authorization)
+      let identity = account.identity
+      if (!identity && !await credentials().create(account.email, password)) {
+        identity = await authorizedTransaction(pool, actor, "students:manage", async c =>
+          (await c.query("select gethired_private.student_auth_user($1) as id", [id])).rows[0].id)
+        if (!identity) throw new ApiError("CONFLICT")
+      }
+      if (identity) await credentials().password(identity, password)
+      return authorizedTransaction(pool, actor, "students:manage", async c => {
+        if (account.pending) await c.query("select gethired_private.activate_student_identity($1)", [id])
+        else await c.query("update gethired_private.accounts set credentials_blocked = false where id = $1", [id])
+        return project((await c.query(`${select} where a.id = $1`, [id])).rows[0])
+      })
     },
     patch(actor: Principal, requestId: string, id: string, input: ReturnType<typeof studentPatch>, authorization?: AuthorizationTransaction) {
       return authorizedTransaction(pool, actor, "students:manage", async c => {
@@ -40,7 +78,7 @@ export function createStudentRepository(pool: SqlPool) {
         await c.query("select pg_advisory_xact_lock(hashtextextended($1, 5))", [email])
         const account = (await c.query("select * from gethired_private.accounts where id = $1 and role = 'student' for update", [id])).rows[0]
         if (!account) throw new ApiError("NOT_FOUND")
-        // Only verified, provisioned accounts can be reactivated. Pending requires setup.
+        // Only provisioned accounts can be reactivated. Pending students need a password first.
         if (input.status && (account.status === "pending" || !account.auth_user_id)) throw new ApiError("CONFLICT")
         await c.query(`update gethired_private.student_profiles set first_name = coalesce($2,first_name), last_name = coalesce($3,last_name),
           course = coalesce($4,course), year_level = coalesce($5,year_level) where account_id = $1`,

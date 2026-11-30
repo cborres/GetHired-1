@@ -16,8 +16,11 @@ export interface Company {
   status: "active" | "inactive"
   verified: CompanyVerification
   verified_on?: string | null
+  /** Admin reads only: reviewer name and review time recorded by the server (FR-C07). */
+  verified_by?: string | null
+  verified_at?: string | null
 }
-export type CompanyInput = Omit<Company, "id" | "image" | "status" | "verified" | "verified_on"> & {
+export type CompanyInput = Omit<Company, "id" | "image" | "status" | "verified" | "verified_on" | "verified_by" | "verified_at"> & {
   imageId?: string | null
   status?: Company["status"]
   verified?: CompanyVerification

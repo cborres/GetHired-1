@@ -127,7 +127,7 @@ test("B4 persists companies and private bookmarks, audits atomically and retries
       create table auth.users(id uuid primary key, email_confirmed_at timestamptz, banned_until timestamptz);
       create table auth.sessions(id uuid primary key, user_id uuid references auth.users(id), not_after timestamptz);
       create table auth.refresh_tokens(session_id uuid references auth.sessions(id) on delete cascade, revoked boolean);`)
-    for (const name of ["202609290001_phase3_auth.sql", "202610050001_b2_operations.sql", "202610120001_b3_feature_foundation.sql", "202610120002_b4_companies.sql", "202611100001_company_verification.sql", "202611290001_industry_partner_import.sql"])
+    for (const name of ["202609290001_phase3_auth.sql", "202610050001_b2_operations.sql", "202610120001_b3_feature_foundation.sql", "202610120002_b4_companies.sql", "202611100001_company_verification.sql", "202611290001_industry_partner_import.sql", "202611300001_company_verification_reviewer.sql"])
       await db.exec(await readFile(new URL(`../../../supabase/migrations/${name}`, import.meta.url), "utf8"))
     await db.exec("alter table gethired_private.accounts add column credentials_blocked boolean not null default false; alter table gethired_private.accounts add column credential_version integer not null default 0")
   await db.exec(await readFile(new URL("../../../supabase/migrations/202610260001_session_authorization.sql", import.meta.url), "utf8"))
@@ -155,6 +155,12 @@ test("B4 persists companies and private bookmarks, audits atomically and retries
     await repo.save(admin, randomUUID(), { verified: "yes", verified_on: "Oct 24, 2026" }, company.id)
     const reconfirmed = await repo.get(student, company.id)
     assert.equal(reconfirmed.verified, "yes"); assert.equal(reconfirmed.verified_on, "Oct 24, 2026")
+    assert.ok(!("verified_by" in reconfirmed)) // Reviewer identity is admin-only.
+    const reviewed = await repo.save(admin, randomUUID(), { name: "Acme Cebu" }, company.id)
+    assert.equal(reviewed.verified_by, "Test"); assert.ok(reviewed.verified_at)
+    const reviewedAt = reviewed.verified_at
+    const unchanged = await repo.save(admin, randomUUID(), { verified: "yes" }, company.id)
+    assert.equal(unchanged.verified_at?.toString(), reviewedAt?.toString()) // Same status is not a new review.
     await assert.rejects(repo.save(student, randomUUID(), companyInput(input)), { code: "FORBIDDEN" })
     await assert.rejects(repo.bookmark(admin, company.id), { code: "FORBIDDEN" })
     await assert.rejects(repo.list(admin, query(), false, true), { code: "FORBIDDEN" })

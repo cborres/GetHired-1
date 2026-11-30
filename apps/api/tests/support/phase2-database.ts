@@ -17,4 +17,8 @@ export const migrations = [
   "202610260001_session_authorization.sql",
   "202610270001_question_response_definitions.sql",
   "202610270002_question_response_rules.sql",
+  "202611100001_company_verification.sql",
+  "202611290001_industry_partner_import.sql",
+  "202611300001_company_verification_reviewer.sql",
+  "202611300002_admin_student_credentials.sql",
 ]

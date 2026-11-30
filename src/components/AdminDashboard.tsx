@@ -1881,6 +1881,18 @@ export default function AdminDashboard() {
                       </button>
                     ))}
                   </div>
+                  {compForm.verified_at && (
+                    <p className="mt-1.5 text-[11.5px] text-slate-500">
+                      Last reviewed by {compForm.verified_by ?? "a former admin"} on{" "}
+                      {new Date(compForm.verified_at).toLocaleString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  )}
                 </div>
 
                 {/* Row 1: Company Name & Industry */}
