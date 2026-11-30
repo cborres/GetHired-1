@@ -2,6 +2,7 @@
 
 import React from "react"
 import type { Company } from "@/lib/companies"
+import { COMPANY_PROFILE_FIELD_LABELS, companyMissingFields } from "@gethired/contracts"
 
 export interface CompanyCardProps {
   company: Company
@@ -179,6 +180,7 @@ export default function CompanyCard({
   }
 
   const isVerified = company.verified
+  const missingFields = isAdmin ? companyMissingFields(company) : []
   const verifiedDate = company.verified_on || "Accredited"
 
   return (
@@ -300,6 +302,17 @@ export default function CompanyCard({
           {company.name}
         </h3>
       </div>
+
+      {/* FR-C07: admins see which profile fields still need data */}
+      {isAdmin && missingFields.length > 0 && (
+        <p
+          className="mb-2 text-[11px] leading-snug text-amber-800 bg-amber-50 border border-amber-200/80 rounded-xl px-2.5 py-1.5"
+          title="Profile fields that still need data"
+        >
+          <span className="font-semibold">Missing:</span>{" "}
+          {missingFields.map((field) => COMPANY_PROFILE_FIELD_LABELS[field]).join(", ")}
+        </p>
+      )}
 
       {/* Category Tag Hierarchy & Unified System */}
       <div className="mb-3 space-y-1.5">

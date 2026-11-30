@@ -68,7 +68,11 @@ const MicIcon = () => (
   </svg>
 );
 
-const CompareIcon = ({ size = 32 }: { size?: number }) => (
+const NotListed = ({ label }: { label: string }) => (
+  <span className="text-[12px] italic text-gray-400">{label} not listed</span>
+);
+
+const CompareIcon =({ size = 32 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
     <rect x="3" y="4" width="7" height="16" rx="2" />
     <rect x="14" y="4" width="7" height="16" rx="2" />
@@ -261,8 +265,8 @@ export default function CompareModal({
                           <span className="text-[10px] bg-[#dfe9ff] text-[#0073ff] px-2.5 py-0.5 rounded-full font-semibold">
                             {company.industry}
                           </span>
-                          <span className="text-[10px] bg-white border border-slate-200 text-gray-600 px-2 py-0.5 rounded-full">
-                            {company.type}
+                          <span className={`text-[10px] bg-white border border-slate-200 px-2 py-0.5 rounded-full ${company.type ? "text-gray-600" : "italic text-gray-400"}`}>
+                            {company.type || "Type not listed"}
                           </span>
                         </div>
                       </div>
@@ -293,14 +297,12 @@ export default function CompareModal({
                         </span>
                         <div className="flex items-start gap-1.5 text-[12px] text-gray-600">
                           <LocationIcon />
-                          <span className="line-clamp-2">{company.location}</span>
+                          {company.location ? <span className="line-clamp-2">{company.location}</span> : <NotListed label="Location" />}
                         </div>
-                        {company.hours && (
-                          <div className="flex items-center gap-1.5 text-[12px] text-gray-500 pt-1 border-t border-slate-100">
-                            <ClockIcon />
-                            <span className="truncate">{company.hours}</span>
-                          </div>
-                        )}
+                        <div className="flex items-center gap-1.5 text-[12px] text-gray-500 pt-1 border-t border-slate-100">
+                          <ClockIcon />
+                          {company.hours ? <span className="truncate">{company.hours}</span> : <NotListed label="Hours" />}
+                        </div>
                       </div>
 
                       {/* Attribute: Specializations */}
@@ -309,6 +311,7 @@ export default function CompareModal({
                           Specializations
                         </span>
                         <div className="flex flex-wrap gap-1">
+                          {company.specializations.length === 0 && <NotListed label="Specializations" />}
                           {company.specializations.map((spec: string) => (
                             <span
                               key={spec}
@@ -326,7 +329,7 @@ export default function CompareModal({
                           Overview
                         </span>
                         <p className="text-[12px] text-gray-500 leading-relaxed line-clamp-3">
-                          {company.description}
+                          {company.description || <NotListed label="Overview" />}
                         </p>
                       </div>
 
@@ -361,6 +364,7 @@ export default function CompareModal({
                             <span className="truncate">{company.phone}</span>
                           </div>
                         )}
+                        {!company.website && !company.email && !company.phone && <NotListed label="Contact details" />}
                       </div>
                     </div>
 

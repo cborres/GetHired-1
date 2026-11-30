@@ -3,7 +3,7 @@ import { ApiError } from "../../api/errors.js"
 import { strictObject, uuid } from "../../api/validation.js"
 import { getDatabasePool } from "../../auth/runtime.js"
 import { createCompanyRepository } from "./repository.js"
-import { companyInput, companyQuery } from "./validation.js"
+import { classificationRenameInput, companyInput, companyQuery } from "./validation.js"
 import { uploadImage } from "./images.js"
 
 const actor = (c: ApiContext) => { if (!c.actor?.auth) throw new ApiError("UNAUTHENTICATED"); return c.actor.auth }
@@ -28,6 +28,14 @@ export function companyRoutes() {
   routes.set(`${bookmarks}/[companyId]`, createApiRoute({ route: `${bookmarks}/[companyId]`, access: { kind: "protected", permission: "bookmarks:own", transaction: "business" }, methods: {
     PUT: { body: "json", handle: async c => { strictObject(c.body, {}); return { data: await repository().bookmark(actor(c), uuid(c.params.companyId), false, c.authorization) } } },
     DELETE: { body: "none", handle: async c => ({ data: await repository().bookmark(actor(c), uuid(c.params.companyId), true, c.authorization) }) },
+  } }))
+  const classifications = "/api/admin/classifications"
+  routes.set(classifications, createApiRoute({ route: classifications, access: { kind: "protected", permission: "companies:write", transaction: "business" }, methods: {
+    GET: { body: "none", handle: async c => ({ data: await repository().classifications(actor(c), c.authorization) }) },
+  } }))
+  const rename = `${classifications}/rename`
+  routes.set(rename, createApiRoute({ route: rename, access: { kind: "protected", permission: "companies:write", transaction: "business" }, methods: {
+    POST: { body: "json", handle: async c => ({ data: await repository().renameClassification(actor(c), c.requestId, classificationRenameInput(c.body), c.authorization) }) },
   } }))
   const images = "/api/admin/company-images"
   routes.set(images, createApiRoute({ route: images, access: { kind: "protected", permission: "companies:write" }, methods: {
