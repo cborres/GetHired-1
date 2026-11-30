@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto"
-import type { Category, Question, SelectedPhase, PhaseConfig } from "@gethired/contracts"
+import type { Category, Question, SelectedPhase, PhaseConfig, PhaseShortage } from "@gethired/contracts"
 import type { SqlPool, SqlClient } from "../../auth/store.js"
 import type { Principal } from "../../auth/types.js"
 import { authorizedTransaction, type AuthorizationTransaction } from "../../db/transaction.js"
@@ -22,6 +22,27 @@ export function selectPipeline(phases: PhaseConfig[], questions: Question[]): Se
     return { id: phase.id, label: phase.label, shortLabel: phase.shortLabel, questions: selected }
   })
 }
+// Mirrors selectPipeline's counting so admins see the same shortfall students would hit.
+export function phaseShortages(phases: PhaseConfig[], activeByType: Map<string, number>): PhaseShortage[] {
+  const left = new Map(activeByType)
+  return phases.flatMap(phase => {
+    const available = phase.types.reduce((n, t) => n + (left.get(t) ?? 0), 0)
+    let take = phase.count
+    for (const t of phase.types) { const n = Math.min(take, left.get(t) ?? 0); left.set(t, (left.get(t) ?? 0) - n); take -= n }
+    return available < phase.count ? [{ phaseId: phase.id, label: phase.label, needed: phase.count, available }] : []
+  })
+}
+async function withShortages(client: SqlClient, categories: Category[]) {
+  if (!categories.length) return categories
+  const counts = await client.query(`select category_id as "categoryId", type, count(*)::int as n from gethired_private.questions
+    where status='active' and category_id = any($1::uuid[]) group by 1,2`, [categories.map(c => c.id)])
+  const byCategory = new Map<string, Map<string, number>>()
+  for (const r of counts.rows as { categoryId: string; type: string; n: number }[]) {
+    if (!byCategory.has(r.categoryId)) byCategory.set(r.categoryId, new Map())
+    byCategory.get(r.categoryId)!.set(r.type, r.n)
+  }
+  return categories.map(c => ({ ...c, shortages: phaseShortages(c.phases, byCategory.get(c.id) ?? new Map()) }))
+}
 async function category(client: SqlClient, id: string, active = false) {
   const result = await client.query(`select ${categoryFields} from gethired_private.categories where id=$1 ${active ? "and status='active'" : ""} for share`, [id])
   if (!result.rows.length) throw new ApiError("NOT_FOUND")
@@ -39,7 +60,7 @@ export function createBankRepository(pool: SqlPool) {
           select (select count(*)::int from matches) as total, coalesce((select json_agg(page order by ${categoryId ? "id" : "name,id"}) from page),'[]'::json) as data`,
         [status, query.pageSize, (query.page - 1) * query.pageSize, ...(categoryId ? [categoryId] : [])])
         const row = result.rows[0]
-        return { data: categoryId ? row.data as Question[] : row.data.map(categoryDto) as Category[], meta: { page: query.page, pageSize: query.pageSize, total: row.total } }
+        return { data: categoryId ? row.data as Question[] : await withShortages(client, row.data.map(categoryDto) as Category[]), meta: { page: query.page, pageSize: query.pageSize, total: row.total } }
       }, authorization)
     },
     save(actor: Principal, requestId: string, input: Record<string, unknown>, kind: "category" | "question", id?: string, categoryId?: string, authorization?: AuthorizationTransaction) {

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { PGlite } from "@electric-sql/pglite"
 import { categoryInput, questionInput, phaseInput, bankQuery, DEFAULT_PHASES } from "../src/modules/interviews/validation.js"
-import { createBankRepository, selectPipeline } from "../src/modules/interviews/repository.js"
+import { createBankRepository, selectPipeline, phaseShortages } from "../src/modules/interviews/repository.js"
 import { createAuthStore, type SqlPool, type SqlClient } from "../src/auth/store.js"
 import type { Principal } from "../src/auth/types.js"
 import type { Category, Question } from "@gethired/contracts"
@@ -133,4 +133,12 @@ test("question rules require active written rubrics and prohibit MCQ explanation
   assert.throws(() => questionInput({ ...base, responseDefinition, feedback: "Explanation" }), { code: "VALIDATION_ERROR" })
   assert.throws(() => questionInput({ ...base, responseDefinition: { ...responseDefinition, correctOptionId: "missing" } }), { code: "VALIDATION_ERROR" })
   assert.throws(() => questionInput({ responseDefinition: { correctOptionId: "b" } }, true), { code: "VALIDATION_ERROR" })
+})
+
+test("B6 reports per-phase shortages so admins see why a category cannot start", () => {
+  assert.deepEqual(phaseShortages(DEFAULT_PHASES, new Map([["Introduction", 1], ["Technical", 2], ["Candidate Questions", 1]])), [])
+  assert.deepEqual(phaseShortages(DEFAULT_PHASES, new Map([["Introduction", 1], ["Technical", 1]])), [
+    { phaseId: "technical", label: "Technical", needed: 2, available: 1 },
+    { phaseId: "your-questions", label: "Your Questions", needed: 1, available: 0 },
+  ])
 })

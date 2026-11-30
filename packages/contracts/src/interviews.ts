@@ -9,7 +9,9 @@ export const DEFAULT_PHASES: PhaseConfig[] = [
   { id: "your-questions", label: "Your Questions", shortLabel: "Q&A", types: ["Candidate Questions"], count: 1 },
 ]
 export interface CategoryInput { name: string; description: string; color: string; bg: string; phases?: PhaseConfig[]; status?: "active" | "inactive" }
-export interface Category extends CategoryInput { id: string; phases: PhaseConfig[]; status: "active" | "inactive"; pipeline: string }
+/** Phases that lack enough active questions to start an attempt; empty when the category is ready. */
+export interface PhaseShortage { phaseId: string; label: string; needed: number; available: number }
+export interface Category extends CategoryInput { id: string; phases: PhaseConfig[]; status: "active" | "inactive"; pipeline: string; shortages?: PhaseShortage[] }
 export interface QuestionInput { question: string; type: QuestionType; hint: string; feedback: string; status?: "active" | "inactive"; responseDefinition?: QuestionResponseDefinition }
 export interface Question extends QuestionInput { id: string; status: "active" | "inactive"; responseDefinition: QuestionResponseDefinition }
 export type PublicQuestion = Pick<Question, "id" | "question" | "type" | "hint"> & { responseDefinition: PublicQuestionResponseDefinition }

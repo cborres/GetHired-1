@@ -47,6 +47,15 @@ export function parseEvaluation(
   return { score: v.score as number, feedback: v.feedback.trim() }
 }
 
+// Keep reasoning short so the JSON answer fits the output budget and the timeout.
+export function thinkingConfig(model: string) {
+  if (model.startsWith("gemini-3"))
+    return { thinkingConfig: { thinkingLevel: "low" } }
+  if (model.startsWith("gemini-2.5"))
+    return { thinkingConfig: { thinkingBudget: 512 } }
+  return {}
+}
+
 export async function evaluateWritten(
   work: EvaluationWork,
   config = evaluationConfig(),
@@ -59,7 +68,8 @@ export async function evaluateWritten(
       `https://generativelanguage.googleapis.com/v1beta/models/${config.model}:generateContent`,
       {
         method: "POST",
-        signal: AbortSignal.timeout(18000),
+        // Stay under the gateway's 25s proxy timeout.
+        signal: AbortSignal.timeout(22000),
         redirect: "error",
 
         headers: {
@@ -100,7 +110,9 @@ Do not claim to execute code. Do not infer facts about the student or discrimina
 
           generationConfig: {
             temperature: 0,
-            maxOutputTokens: 2048,
+            // Thinking tokens share this cap; 2048 truncated replies (finishReason MAX_TOKENS).
+            maxOutputTokens: 8192,
+            ...thinkingConfig(config.model),
             responseMimeType: "application/json",
 
             responseJsonSchema: {

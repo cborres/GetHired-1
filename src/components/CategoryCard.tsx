@@ -430,6 +430,25 @@ export default function CategoryCard({
         <p className="text-[12.5px] text-slate-400 mb-5 leading-relaxed line-clamp-2">
           {category.description}
         </p>
+
+        {isAdmin && !!category.shortages?.length && (
+          <div
+            role="note"
+            className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[12px] text-amber-800"
+          >
+            <p className="font-semibold">
+              Not enough active questions — students can&apos;t start this
+              interview yet.
+            </p>
+            <ul className="mt-1 space-y-0.5">
+              {category.shortages.map((s) => (
+                <li key={s.phaseId}>
+                  {s.label}: {s.available} of {s.needed} needed
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {}
