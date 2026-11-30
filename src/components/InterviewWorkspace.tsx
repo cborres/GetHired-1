@@ -22,6 +22,17 @@ import {
   validPracticeAnswer,
 } from "@/lib/interview-answers"
 
+// Bring a newly shown error into view so students don't have to scroll to find it.
+function useRevealError<T extends HTMLElement>(error: string) {
+  const ref = useRef<T>(null)
+  useEffect(() => {
+    if (!error || !ref.current) return
+    ref.current.scrollIntoView({ behavior: "smooth", block: "center" })
+    ref.current.focus({ preventScroll: true })
+  }, [error])
+  return ref
+}
+
 const base = "/api/me/interview-attempts"
 const button =
   "rounded-full bg-[#0066FF] hover:bg-[#0052cc] px-6 py-2.5 text-[13.5px] font-semibold text-white shadow-md shadow-blue-500/20 transition-all cursor-pointer active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -69,6 +80,7 @@ function AnswerEditor({
       ? "Your recovered draft differs from a newer saved revision. Copy your text before loading the saved answer."
       : "",
   )
+  const errorRef = useRevealError<HTMLDivElement>(error)
   const [conflict, setConflict] = useState(
     !!recovery && recovery.revision !== question.saved.revision,
   )
@@ -363,8 +375,10 @@ function AnswerEditor({
       </div>
       {error && (
         <div
+          ref={errorRef}
+          tabIndex={-1}
           role="alert"
-          className="rounded-xl bg-red-50 p-4 text-sm text-red-700"
+          className="rounded-xl bg-red-50 p-4 text-sm text-red-700 scroll-mt-24 outline-none"
         >
           {error}
           {conflict && (
@@ -457,6 +471,7 @@ export default function InterviewWorkspace({
   const [page, setPage] = useState(1)
   const [total, setTotal] = useState(0)
   const [error, setError] = useState("")
+  const errorRef = useRevealError<HTMLParagraphElement>(error)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [revision, setRevision] = useState(0)
@@ -498,7 +513,8 @@ export default function InterviewWorkspace({
     const cats = cached
       ? Promise.resolve(cache.current!.rows)
       : bankList<Category>("/api/categories").then((rows) =>
-          rows.map(categoryView),
+          // Hide categories that can't start yet; admins see the shortage instead.
+          rows.filter((c) => !c.shortages?.length).map(categoryView),
         )
     Promise.all([
       cats,
@@ -566,8 +582,10 @@ export default function InterviewWorkspace({
     <div>
       {error && (
         <p
+          ref={errorRef}
+          tabIndex={-1}
           role="alert"
-          className="my-4 rounded-xl bg-red-50 p-4 text-sm text-red-700"
+          className="my-4 rounded-xl bg-red-50 p-4 text-sm text-red-700 scroll-mt-24 outline-none"
         >
           {error}{" "}
           <button
