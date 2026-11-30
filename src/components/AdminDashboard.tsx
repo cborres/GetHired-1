@@ -539,6 +539,120 @@ function FormSelect({
   )
 }
 const ALL_SPECIALIZATIONS = COMPANY_SPECIALIZATIONS
+
+const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+const HOURS_PATTERN =
+  /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:\s*[–-]\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun))?,\s*(\d{1,2}):(\d{2})\s*(AM|PM)\s*[–-]\s*(\d{1,2}):(\d{2})\s*(AM|PM)$/i
+
+type OfficeHours = { fromDay: string; toDay: string; open: string; close: string }
+
+function to24h(h: string, m: string, ampm: string) {
+  let hour = Number(h) % 12
+  if (ampm.toUpperCase() === "PM") hour += 12
+  return `${String(hour).padStart(2, "0")}:${m}`
+}
+
+function to12h(time: string) {
+  const [h, m] = time.split(":").map(Number)
+  const suffix = h >= 12 ? "PM" : "AM"
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${suffix}`
+}
+
+function parseOfficeHours(value: string): OfficeHours | null {
+  const match = HOURS_PATTERN.exec(value.trim())
+  if (!match) return null
+  const cap = (d: string) => d[0].toUpperCase() + d.slice(1, 3).toLowerCase()
+  return {
+    fromDay: cap(match[1]),
+    toDay: cap(match[2] ?? match[1]),
+    open: to24h(match[3], match[4], match[5]),
+    close: to24h(match[6], match[7], match[8]),
+  }
+}
+
+function formatOfficeHours({ fromDay, toDay, open, close }: OfficeHours) {
+  const days = fromDay === toDay ? fromDay : `${fromDay} – ${toDay}`
+  return `${days}, ${to12h(open)} – ${to12h(close)}`
+}
+
+const DEFAULT_HOURS: OfficeHours = {
+  fromDay: "Mon",
+  toDay: "Fri",
+  open: "09:00",
+  close: "18:00",
+}
+
+function OfficeHoursInput({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (value: string) => void
+}) {
+  const parsed = parseOfficeHours(value)
+  const isLegacy = value.trim() !== "" && !parsed
+  const hours = parsed ?? DEFAULT_HOURS
+  const update = (patch: Partial<OfficeHours>) =>
+    onChange(formatOfficeHours({ ...hours, ...patch }))
+
+  const fieldClass =
+    "bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-[13.5px] text-slate-700 outline-none focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/10 transition-all cursor-pointer"
+
+  return (
+    <div>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <div className="flex items-center gap-2 flex-1">
+          <select
+            aria-label="Office hours start day"
+            value={hours.fromDay}
+            onChange={(e) => update({ fromDay: e.target.value })}
+            className={`${fieldClass} flex-1`}
+          >
+            {WEEK_DAYS.map((d) => (
+              <option key={d}>{d}</option>
+            ))}
+          </select>
+          <span className="text-[12px] text-slate-400">to</span>
+          <select
+            aria-label="Office hours end day"
+            value={hours.toDay}
+            onChange={(e) => update({ toDay: e.target.value })}
+            className={`${fieldClass} flex-1`}
+          >
+            {WEEK_DAYS.map((d) => (
+              <option key={d}>{d}</option>
+            ))}
+          </select>
+        </div>
+        <div className="flex items-center gap-2 flex-1">
+          <input
+            type="time"
+            aria-label="Opening time"
+            value={hours.open}
+            onChange={(e) => e.target.value && update({ open: e.target.value })}
+            className={`${fieldClass} flex-1`}
+          />
+          <span className="text-[12px] text-slate-400">to</span>
+          <input
+            type="time"
+            aria-label="Closing time"
+            value={hours.close}
+            onChange={(e) => e.target.value && update({ close: e.target.value })}
+            className={`${fieldClass} flex-1`}
+          />
+        </div>
+      </div>
+      <p className="mt-1.5 text-[11.5px] text-slate-400">
+        {isLegacy
+          ? `Currently saved as "${value}". Changing any field replaces it.`
+          : value
+            ? `Shown as: ${value}`
+            : "Not set. Pick days and times to add office hours."}
+      </p>
+    </div>
+  )
+}
+
 function ImageCropperModal({
   imageSrc,
   onApply,
@@ -2033,21 +2147,17 @@ export default function AdminDashboard() {
                       className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-[13.5px] text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/10 transition-all"
                     />
                   </div>
-                  <div>
-                    <label className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
-                      Office Hours
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Mon – Fri, 9:00 AM – 6:00 PM"
-                      aria-label="Office hours"
-                      value={compForm.hours ?? ""}
-                      onChange={(e) =>
-                        setCompForm({ ...compForm, hours: e.target.value })
-                      }
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-[13.5px] text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/10 transition-all"
-                    />
-                  </div>
+                </div>
+
+                {/* Row 4b: Office Hours */}
+                <div>
+                  <label className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
+                    Office Hours
+                  </label>
+                  <OfficeHoursInput
+                    value={compForm.hours ?? ""}
+                    onChange={(hours) => setCompForm({ ...compForm, hours })}
+                  />
                 </div>
 
                 {/* Row 5: Target Niches & Specializations */}
