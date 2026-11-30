@@ -1,0 +1,57 @@
+# FR-O04: scheduled backend maintenance, independent of where the API is hosted.
+# Removes unattached company images older than 24 hours and runs the session/rate-limit
+# pruning job. Uses the separate maintenance credential; the HTTP runtime never runs these.
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   MAINTENANCE_DATABASE_URL     PostgreSQL URL for a role in gethired_maintenance
+#   SUPABASE_URL                 https://<project>.supabase.co
+#   SUPABASE_STORAGE_SECRET_KEY  server-only Storage key (same as the API's)
+name: Maintenance
+
+on:
+  schedule:
+    - cron: "17 * * * *" # hourly; images expire after 24 hours
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NODE_ENV: production
+      MAINTENANCE_DATABASE_URL: ${{ secrets.MAINTENANCE_DATABASE_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_STORAGE_SECRET_KEY: ${{ secrets.SUPABASE_STORAGE_SECRET_KEY }}
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -z "$MAINTENANCE_DATABASE_URL" ] || [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_STORAGE_SECRET_KEY" ]; then
+            echo "::warning::Maintenance secrets are not configured; skipping."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.ready == 'true'
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - name: Build API
+        if: steps.config.outputs.ready == 'true'
+        run: npm ci --include=dev && npm run build:api
+      - name: Remove expired unattached company images
+        if: steps.config.outputs.ready == 'true'
+        run: node apps/api/dist/jobs/company-images.js
+      - name: Prune sessions and rate limits
+        if: steps.config.outputs.ready == 'true' && always()
+        run: node apps/api/dist/jobs/maintenance.js

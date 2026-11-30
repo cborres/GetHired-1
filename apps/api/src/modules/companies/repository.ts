@@ -1,4 +1,4 @@
-import { COMPANY_NICHES, type Company, type CompanyListing, type CompanyInput, type Bookmark } from "@gethired/contracts"
+import { COMPANY_NICHES, type Company, type CompanyListing, type CompanyInput, type Bookmark, type Classifications, type ClassificationRenameInput, type ClassificationRenameResult } from "@gethired/contracts"
 import type { SqlPool, SqlClient } from "../../auth/store.js"
 import type { Principal } from "../../auth/types.js"
 import { authorizedTransaction, type AuthorizationTransaction } from "../../db/transaction.js"
@@ -33,6 +33,9 @@ export function createCompanyRepository(pool: SqlPool) {
         if (query.industry) filters.push(`c.industry=${bind(query.industry)}`)
         if (query.specializations.length) filters.push(`c.specializations && ${bind(query.specializations)}::text[]`)
         if (bookmarks) filters.push(`b.account_id=${bind(actor.id)}`)
+        // FR-C07: mirrors companyMissingFields() in @gethired/contracts.
+        if (admin && query.completeness === "incomplete") filters.push(`(btrim(c.type)='' or btrim(c.location)='' or btrim(c.description)='' or btrim(c.hours)='' or cardinality(c.specializations)=0
+          or (btrim(c.website)='' and btrim(c.email)='' and btrim(c.phone)='') or i.url is null)`)
         // Unfiltered so the student industry chips stay stable while filtering.
         const facets = !admin && !bookmarks ? `, coalesce((select json_agg(json_build_object('name', industry, 'count', n) order by n desc, industry) from (select industry, count(*)::int n from gethired_private.companies where status='active' and industry<>'' group by industry) f),'[]'::json) as industries` : ""
         const result = await client.query(`with matches as (
@@ -78,6 +81,29 @@ export function createCompanyRepository(pool: SqlPool) {
         const resourceId = result.rows[0].id
         await appendAudit(client, { actorId: actor.id, requestId, action: id ? "company.updated" : "company.created", resourceType: "company", resourceId })
         return get(client, resourceId, true)
+      }, authorization)
+    },
+    classifications(actor: Principal, authorization?: AuthorizationTransaction) {
+      return authorizedTransaction(pool, actor, "companies:write", async client => {
+        // Counts include inactive companies so a rename never orphans a hidden record.
+        const result = await client.query(`select
+          coalesce((select json_agg(json_build_object('name', industry, 'count', n) order by lower(industry), industry) from (select industry, count(*)::int n from gethired_private.companies where industry<>'' group by industry) f),'[]'::json) as industries,
+          coalesce((select json_agg(json_build_object('name', s, 'count', n) order by lower(s), s) from (select s, count(*)::int n from gethired_private.companies, unnest(specializations) s where s<>'' group by s) g),'[]'::json) as specializations`)
+        return result.rows[0] as Classifications
+      }, authorization)
+    },
+    renameClassification(actor: Principal, requestId: string, input: ClassificationRenameInput, authorization?: AuthorizationTransaction) {
+      return authorizedTransaction(pool, actor, "companies:write", async client => {
+        // Every association moves in one statement, so no company is left on the old name.
+        const result = input.kind === "industry"
+          ? await client.query<{ id: string }>("update gethired_private.companies set industry=$2, updated_at=clock_timestamp() where industry=$1 returning id", [input.from, input.to])
+          : await client.query<{ id: string }>(`update gethired_private.companies c set specializations=(
+              select array_agg(v order by pos) from (select v, min(ord) pos from unnest(array_replace(c.specializations, $1::text, $2::text)) with ordinality u(v, ord) group by v) d
+            ), updated_at=clock_timestamp() where $1 = any(c.specializations) returning c.id as id`, [input.from, input.to])
+        if (!result.rows.length) throw new ApiError("NOT_FOUND")
+        await client.query(`insert into gethired_private.audit_events(actor_id, request_id, action, resource_type, resource_id)
+          select $1, $2, 'company.classification_renamed', 'company', id from unnest($3::uuid[]) id`, [actor.id, requestId, result.rows.map(row => row.id)])
+        return { ...input, updated: result.rows.length } satisfies ClassificationRenameResult
       }, authorization)
     },
     bookmark(actor: Principal, id: string, remove = false, authorization?: AuthorizationTransaction) {

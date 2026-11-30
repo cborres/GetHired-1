@@ -1,4 +1,4 @@
-import { COMPANY_NICHES, COMPANY_SPECIALIZATIONS, type CompanyInput } from "@gethired/contracts"
+import { COMPANY_NICHES, type CompanyInput, type ClassificationRenameInput } from "@gethired/contracts"
 import { ApiError } from "../../api/errors.js"
 import { strictObject, text, optional, oneOf, uuid, pagination, type Parser } from "../../api/validation.js"
 
@@ -29,12 +29,22 @@ export function companyInput(value: unknown, patch = false): Partial<CompanyInpu
   return Object.fromEntries(Object.entries(strictObject(value, parsers, patch)).filter(([, v]) => v !== undefined))
 }
 export function companyQuery(params: URLSearchParams, admin = false, bookmarks = false) {
-  const allowed = bookmarks ? ["page", "pageSize"] : ["page", "pageSize", "q", "niche", "industry", "specialization", ...(admin ? ["status"] : [])]
+  const allowed = bookmarks ? ["page", "pageSize"] : ["page", "pageSize", "q", "niche", "industry", "specialization", ...(admin ? ["status", "completeness"] : [])]
   for (const key of params.keys()) if (!allowed.includes(key) || key !== "specialization" && params.getAll(key).length !== 1) throw new ApiError("VALIDATION_ERROR")
   const niche = params.get("niche") ?? "All"
   if (!Object.hasOwn(COMPANY_NICHES, niche)) throw new ApiError("VALIDATION_ERROR")
   const specs = params.getAll("specialization")
   if (specs.length > 30) throw new ApiError("VALIDATION_ERROR")
   return { ...pagination(params), q: text(0, 200)(params.get("q") ?? ""), niche, industry: text(0, 120)(params.get("industry") ?? ""),
-    specializations: specs.map(oneOf(COMPANY_SPECIALIZATIONS)), status: params.has("status") ? oneOf(["active", "inactive"] as const)(params.get("status")) : undefined }
+    // Free text so admin-maintained classifications stay filterable (FR-C05); values are bound, never interpolated.
+    specializations: specs.map(text(1, 120)), status: params.has("status") ? oneOf(["active", "inactive"] as const)(params.get("status")) : undefined,
+    completeness: params.has("completeness") ? oneOf(["incomplete"] as const)(params.get("completeness")) : undefined }
+}
+
+export function classificationRenameInput(value: unknown): ClassificationRenameInput {
+  const input = strictObject(value, { kind: oneOf(["industry", "specialization"] as const), from: text(1, 120), to: text(1, 120) })
+  const from = input.from.trim(), to = input.to.trim()
+  if (!from || !to) throw new ApiError("VALIDATION_ERROR", { fieldErrors: { to: ["Enter a name."] } })
+  if (from === to) throw new ApiError("VALIDATION_ERROR", { fieldErrors: { to: ["Enter a different name."] } })
+  return { kind: input.kind, from, to }
 }

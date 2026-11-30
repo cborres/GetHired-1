@@ -47,5 +47,30 @@ export const COMPANY_NICHES: Record<string, { industry?: string; pattern?: strin
   "Network Engineering": { pattern: "network" },
   "IT Support": { pattern: "it support|helpdesk|help desk|technical support" },
 }
+/** FR-C07: profile fields an admin should fill before a company is considered complete. */
+export const COMPANY_DEFAULT_IMAGE = "/getHiredLogo.png"
+export type CompanyProfileField = "type" | "location" | "description" | "hours" | "specializations" | "contact" | "image"
+export const COMPANY_PROFILE_FIELD_LABELS: Record<CompanyProfileField, string> = {
+  type: "Company type", location: "Location", description: "Overview", hours: "Working hours",
+  specializations: "Specializations", contact: "Contact details", image: "Image",
+}
+export function companyMissingFields(c: Pick<Company, "type" | "location" | "description" | "hours" | "specializations" | "website" | "email" | "phone" | "image">): CompanyProfileField[] {
+  const blank = (v: string | null | undefined) => !v || !v.trim()
+  const missing: CompanyProfileField[] = []
+  if (blank(c.type)) missing.push("type")
+  if (blank(c.location)) missing.push("location")
+  if (blank(c.description)) missing.push("description")
+  if (blank(c.hours)) missing.push("hours")
+  if (!c.specializations?.length) missing.push("specializations")
+  if (blank(c.website) && blank(c.email) && blank(c.phone)) missing.push("contact")
+  if (blank(c.image) || c.image === COMPANY_DEFAULT_IMAGE) missing.push("image")
+  return missing
+}
+/** FR-C05: a classification value and how many companies (any status) use it. */
+export interface ClassificationUsage { name: string; count: number }
+export interface Classifications { industries: ClassificationUsage[]; specializations: ClassificationUsage[] }
+export type ClassificationKind = "industry" | "specialization"
+export interface ClassificationRenameInput { kind: ClassificationKind; from: string; to: string }
+export interface ClassificationRenameResult { kind: ClassificationKind; from: string; to: string; updated: number }
 export const COMPANY_IMAGE_MAX_BYTES = 2 * 1024 * 1024
 export const COMPANY_MULTIPART_MAX_BYTES = COMPANY_IMAGE_MAX_BYTES + 16 * 1024

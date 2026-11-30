@@ -57,9 +57,11 @@ import { apiClient } from "@/lib/api-client"
 import { companyView, type Company } from "@/lib/companies"
 import {
   COMPANY_SPECIALIZATIONS,
+  type Classifications,
   type Company as CompanyDto,
   type CompanyInput,
 } from "@gethired/contracts"
+import ClassificationManager from "./ClassificationManager"
 import CompanyResults, { useCompanyPage } from "./CompanyResults"
 
 type AdminTab = "companies" | "students" | "interviews"
@@ -538,7 +540,6 @@ function FormSelect({
     </div>
   )
 }
-const ALL_SPECIALIZATIONS = COMPANY_SPECIALIZATIONS
 
 const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const HOURS_PATTERN =
@@ -865,7 +866,44 @@ export default function AdminDashboard() {
   const [selectedNiche, setSelectedNiche] = useState<string>("All")
   const [companyStatus, setCompanyStatus] = useState("all")
   const [companyRevision, setCompanyRevision] = useState(0)
+  const [companyCompleteness, setCompanyCompleteness] = useState("all")
+  const [classifications, setClassifications] = useState<Classifications | null>(null)
+  const [classificationsLoading, setClassificationsLoading] = useState(false)
+  const [classificationsError, setClassificationsError] = useState("")
+  const [isClassificationOpen, setIsClassificationOpen] = useState(false)
+  const [customSpec, setCustomSpec] = useState("")
+  useEffect(() => {
+    if (activeTab !== "companies") return
+    let cancelled = false
+    setClassificationsLoading(true)
+    apiClient
+      .get<Classifications>("/api/admin/classifications")
+      .then((value) => {
+        if (!cancelled) {
+          setClassifications(value)
+          setClassificationsError("")
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setClassificationsError("Classifications are unavailable.")
+      })
+      .finally(() => {
+        if (!cancelled) setClassificationsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activeTab, companyRevision])
+  // FR-C05: admin-maintained values join the built-in picker list.
+  const specializationOptions = [
+    ...new Set([
+      ...COMPANY_SPECIALIZATIONS,
+      ...(classifications?.specializations.map((s) => s.name) ?? []),
+    ]),
+  ]
   const query = new URLSearchParams({ q: companySearch })
+  if (companyCompleteness === "incomplete")
+    query.set("completeness", "incomplete")
   if (
     companyStatus !==
     "all"
@@ -1589,7 +1627,7 @@ export default function AdminDashboard() {
                   {}
                   <AdminFilterDropdown
                     value={selectedNiche}
-                    options={["All", ...ALL_SPECIALIZATIONS]}
+                    options={["All", ...specializationOptions]}
                     onChange={setSelectedNiche}
                     label="Specialization / Niche"
                   />
@@ -1607,7 +1645,27 @@ export default function AdminDashboard() {
                     label="Company Status"
                     prefix="Status:"
                   />
+
+                  <AdminFilterDropdown
+                    ariaLabel="Profile completeness"
+                    value={companyCompleteness}
+                    options={[
+                      { label: "All profiles", value: "all" },
+                      { label: "Missing fields", value: "incomplete" },
+                    ]}
+                    onChange={setCompanyCompleteness}
+                    label="Profile Completeness"
+                    prefix="Profile:"
+                  />
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsClassificationOpen(true)}
+                  className="inline-flex items-center gap-2 bg-white border border-slate-200 hover:border-[#0066FF] text-slate-700 hover:text-[#0066FF] text-[13px] font-semibold px-5 py-2.5 rounded-full shadow-2xs transition-all cursor-pointer shrink-0"
+                >
+                  Classifications
+                </button>
 
                 <button
                   type="button"
@@ -1623,6 +1681,15 @@ export default function AdminDashboard() {
                 <p role="alert" className="text-red-600 text-sm mb-3">
                   {companyError}
                 </p>
+              )}
+              {isClassificationOpen && (
+                <ClassificationManager
+                  classifications={classifications}
+                  loading={classificationsLoading}
+                  error={classificationsError}
+                  onClose={() => setIsClassificationOpen(false)}
+                  onChanged={() => setCompanyRevision((n) => n + 1)}
+                />
               )}
               <CompanyResults {...companyResults} />
 
@@ -2053,12 +2120,18 @@ export default function AdminDashboard() {
                       type="text"
                       placeholder="e.g. Software Development"
                       aria-label="Industry"
+                      list="admin-industry-options"
                       value={compForm.industry ?? ""}
                       onChange={(e) =>
                         setCompForm({ ...compForm, industry: e.target.value })
                       }
                       className="w-full bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-[13.5px] text-slate-700 placeholder:text-slate-400 outline-none focus:border-[#0066FF] focus:ring-2 focus:ring-[#0066FF]/10 transition-all"
                     />
+                    <datalist id="admin-industry-options">
+                      {classifications?.industries.map((industry) => (
+                        <option key={industry.name} value={industry.name} />
+                      ))}
+                    </datalist>
                   </div>
                 </div>
 
@@ -2171,7 +2244,12 @@ export default function AdminDashboard() {
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2.5 bg-slate-50/80 rounded-2xl border border-slate-200/80">
-                    {ALL_SPECIALIZATIONS.map((spec) => {
+                    {[
+                      ...new Set([
+                        ...specializationOptions,
+                        ...(compForm.specializations ?? []),
+                      ]),
+                    ].map((spec) => {
                       const isSelected = (
                         compForm.specializations || []
                       ).includes(spec)
@@ -2191,6 +2269,37 @@ export default function AdminDashboard() {
                         </button>
                       )
                     })}
+                  </div>
+                  <div className="flex gap-2 mt-2">
+                    <input
+                      type="text"
+                      value={customSpec}
+                      maxLength={120}
+                      onChange={(e) => setCustomSpec(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault()
+                          const spec = customSpec.trim()
+                          if (spec && !(compForm.specializations ?? []).includes(spec)) toggleSpec(spec)
+                          setCustomSpec("")
+                        }
+                      }}
+                      placeholder="Add another specialization…"
+                      aria-label="New specialization"
+                      className="flex-1 bg-white border border-slate-200 rounded-full px-3.5 py-1.5 text-[12.5px] text-slate-700 outline-none focus:border-[#0066FF]"
+                    />
+                    <button
+                      type="button"
+                      disabled={!customSpec.trim()}
+                      onClick={() => {
+                        const spec = customSpec.trim()
+                        if (spec && !(compForm.specializations ?? []).includes(spec)) toggleSpec(spec)
+                        setCustomSpec("")
+                      }}
+                      className="px-3.5 py-1.5 rounded-full text-[12px] font-semibold text-[#0066FF] border border-[#0066FF]/30 hover:bg-[#dfe9ff] disabled:opacity-40 cursor-pointer"
+                    >
+                      Add
+                    </button>
                   </div>
                 </div>
 

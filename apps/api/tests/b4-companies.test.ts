@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { PGlite } from "@electric-sql/pglite"
 import sharp from "sharp"
-import { companyInput, companyQuery } from "../src/modules/companies/validation.js"
+import { classificationRenameInput, companyInput, companyQuery } from "../src/modules/companies/validation.js"
 import { createCompanyRepository } from "../src/modules/companies/repository.js"
 import { cleanCompanyImages } from "../src/modules/companies/cleanup.js"
 import { parseImage, sanitizeImage, uploadImage, imageStorage } from "../src/modules/companies/images.js"
@@ -30,8 +30,13 @@ test("company validation rejects mass assignment, unsafe links and ambiguous fil
     { website: "javascript:alert(1)" }, { specializations: [""] }, { email: "broken" }, { imageId: "123" }, { verified: true }, { verified: "maybe" }, { verified_on: "x".repeat(150) }])
     assert.throws(() => companyInput({ ...input, ...extra }), { code: "VALIDATION_ERROR" })
   assert.throws(() => companyInput({}, true), { code: "VALIDATION_ERROR" })
-  for (const value of ["page=0", "q=a&q=b", "niche=unknown", "status=inactive", "specialization=unknown", "ownerId=123", "pageSize=101"])
+  for (const value of ["page=0", "q=a&q=b", "niche=unknown", "status=inactive", "specialization=", `specialization=${"x".repeat(121)}`, "completeness=incomplete", "ownerId=123", "pageSize=101"])
     assert.throws(() => query(value), { code: "VALIDATION_ERROR" })
+  assert.deepEqual(query("specialization=Admin+added").specializations, ["Admin added"])
+  assert.throws(() => query("completeness=complete", true), { code: "VALIDATION_ERROR" })
+  assert.deepEqual(classificationRenameInput({ kind: "industry", from: " IT ", to: "Information Technology" }), { kind: "industry", from: "IT", to: "Information Technology" })
+  for (const bad of [{ kind: "type", from: "a", to: "b" }, { kind: "industry", from: "a", to: "a" }, { kind: "industry", from: "a", to: " " }, { kind: "industry", from: "a", to: "b", extra: 1 }])
+    assert.throws(() => classificationRenameInput(bad), { code: "VALIDATION_ERROR" })
   assert.throws(() => query("q=a", false, true), { code: "VALIDATION_ERROR" })
   assert.equal(query("status=inactive", true).status, "inactive")
 })
@@ -218,6 +223,35 @@ test("B4 persists companies and private bookmarks, audits atomically and retries
     await db.exec("reset role; set role gethired_maintenance")
     assert.deepEqual(await cleanCompanyImages(pool, storage), { cleaned: 2, failed: 0 })
     assert.equal((await db.query("select id from gethired_private.company_images")).rows.length, 1)
+
+    // FR-C05: classification maintenance keeps every association and audits each company.
+    await db.exec("reset role; set role gethired_runtime")
+    const second = await repo.save(admin, randomUUID(), companyInput({ ...input, name: "Second partner", specializations: ["Cloud Computing", "Web Development"] }))
+    await assert.rejects(repo.classifications(student), { code: "FORBIDDEN" })
+    await assert.rejects(repo.renameClassification(student, randomUUID(), { kind: "industry", from: "Software Development", to: "Software" }), { code: "FORBIDDEN" })
+    const before = await repo.classifications(admin)
+    assert.deepEqual(before.industries, [{ name: "Software Development", count: 3 }])
+    assert.deepEqual(before.specializations, [{ name: "Cloud Computing", count: 1 }, { name: "Web Development", count: 3 }])
+    await repo.save(admin, randomUUID(), { status: "inactive" }, first.id) // Inactive records are renamed too.
+    const merged = await repo.renameClassification(admin, randomUUID(), { kind: "specialization", from: "Cloud Computing", to: "Web Development" })
+    assert.equal(merged.updated, 1)
+    assert.deepEqual((await repo.get(student, second.id)).specializations, ["Web Development"]) // Merge removes duplicates.
+    const renameRequest = randomUUID()
+    assert.equal((await repo.renameClassification(admin, renameRequest, { kind: "specialization", from: "Web Development", to: "Web & Mobile" })).updated, 3)
+    assert.equal((await repo.list(student, query("specialization=Web+%26+Mobile"))).meta.total, 2)
+    assert.equal((await repo.list(admin, query("specialization=Web+%26+Mobile&status=inactive", true), true)).meta.total, 1)
+    assert.equal((await repo.renameClassification(admin, randomUUID(), { kind: "industry", from: "Software Development", to: "Software" })).updated, 3)
+    assert.deepEqual((await repo.list(student, query())).meta.industries, [{ name: "Software", count: 2 }])
+    await assert.rejects(repo.renameClassification(admin, randomUUID(), { kind: "industry", from: "Nope", to: "Other" }), { code: "NOT_FOUND" })
+    await db.exec("reset role")
+    assert.equal((await db.query("select 1 from gethired_private.audit_events where request_id=$1 and action='company.classification_renamed'", [renameRequest])).rows.length, 3)
+    await db.exec("set role gethired_runtime")
+
+    // FR-C07: the admin completeness filter flags missing profile fields.
+    const incomplete = async () => (await repo.list(admin, query("completeness=incomplete", true), true)).data.map((c: { id: string }) => c.id).sort()
+    assert.deepEqual(await incomplete(), [company.id, first.id, second.id].sort()) // All lack hours; only one has an image.
+    await repo.save(admin, randomUUID(), { hours: "Mon – Fri" }, company.id)
+    assert.deepEqual(await incomplete(), [first.id, second.id].sort())
     await db.exec("reset role; set role anon")
     for (const table of ["companies", "company_images", "bookmarks"]) await assert.rejects(db.query(`select * from gethired_private.${table}`))
   } finally { await db.close() }
